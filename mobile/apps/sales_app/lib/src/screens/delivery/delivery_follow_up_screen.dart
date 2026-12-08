@@ -1,8 +1,8 @@
 // Copyright (c) 2026, Clothing ERP Contributors. All rights reserved.
 // Use of this source code is governed by a MIT-style license.
 
-import '../controllers/delivery_follow_up_controller.dart';
-import '../models/delivery_follow_up_model.dart';
+import '../../controllers/delivery_follow_up_controller.dart';
+import '../../models/delivery_follow_up_model.dart';
 
 /// Screen managing delivery follow-up obligations, carton barcode verification, and issue escalations.
 class DeliveryFollowUpScreen {

@@ -179,16 +179,6 @@
    "report": 1,
    "role": "System Manager",
    "write": 1
-  },
-  {
-   "export": 1,
-   "read": 1,
-   "report": 1,
-   "role": "Clothing Regional Sales Manager"
-  },
-  {
-   "read": 1,
-   "role": "Clothing Area Sales Manager"
   }
  ],
  "sort_field": "effective_from",

@@ -127,6 +127,8 @@ trap - EXIT
 run_frappe bench --site clothing.local install-app erpnext
 run_frappe bench --site clothing.local install-app india_compliance
 run_frappe bench --site clothing.local install-app insights
+run_frappe bench --site clothing.local install-app hrms
+run_frappe bench --site clothing.local install-app geo_extension
 run_frappe bench --site clothing.local install-app sales_erp
 run_frappe bench --site clothing.local install-app warehouse_erp
 run_frappe bench --site clothing.local install-app quality_erp
@@ -134,6 +136,10 @@ run_frappe bench --site clothing.local set-config host_name "https://$SITE_ADDRE
 run_frappe bench --site clothing.local set-config session_cookie_secure 1
 run_frappe bench --site clothing.local set-config http_only_cookie 1
 run_frappe bench --site clothing.local set-config force_user_to_boot_to_password_reset 1
+run_frappe bench --site clothing.local set-config session_expiry "06:00:00"
+run_frappe bench --site clothing.local set-config session_expiry_mobile "06:00:00"
+run_frappe bench --site clothing.local set-config allow_consecutive_login_attempts 5
+run_frappe bench --site clothing.local set-config allow_login_after_fail 600
 run_frappe bench --site clothing.local execute sales_erp.install.configure_launcher
 run_frappe bench --site clothing.local enable-scheduler
 mv sites/clothing.local /home/frappe/shared/clothing.local

@@ -154,11 +154,9 @@ class ReturnsManager {
       );
     }
 
-    return apiService.completeRefurbishment(
-      quarantineName: model.quarantineName,
-      targetSaleableWarehouse: targetWarehouse,
-      notes: notes,
-      requestId: requestId ?? 'req-${DateTime.now().microsecondsSinceEpoch}',
+    return apiService.restockToSaleable(
+      taskId: model.quarantineName,
+      saleableWarehouse: targetWarehouse ?? '',
     );
   }
 }

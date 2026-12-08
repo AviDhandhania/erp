@@ -11,6 +11,9 @@ class RefurbishmentController {
   List<RefurbishmentModel> refurbishmentItems = [];
   bool isLoading = false;
   String? errorMessage;
+  bool isOnline = true;
+  List<RefurbishmentModel> get tasks => refurbishmentItems;
+  String? get statusMessage => errorMessage;
 
   RefurbishmentController({required this.returnsManager});
 

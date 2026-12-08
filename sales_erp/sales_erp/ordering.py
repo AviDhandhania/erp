@@ -354,13 +354,10 @@ def get_clothing_orders(search=None, state="all", page=1, page_size=20):
 
 
 @frappe.whitelist()
-def get_retailer_stock_exposure(customer, company=None):
-    """Calculate the retailer's physical store-stock exposure:
-    - stock_held_at_shop: value of delivered goods less returns from submitted Delivery Notes.
-    - pending_orders_value: value of undelivered submitted Sales Orders.
-    - approved_limit: current approved credit/exposure limit from Customer Credit Limit.
-    - total_exposure: stock_held_at_shop + pending_orders_value.
-    - available_exposure: max(0.0, approved_limit - total_exposure) if approved_limit > 0 else None.
+def get_retailer_stock_exposure(customer, company=None, proposed_total=None):
+    """Calculate the retailer's physical store-stock exposure.
+    For ASM (non-RSM, non-admin), never expose raw credit limit or exposure figures —
+    only return whether `proposed_total` exceeds the limit and by how much to reduce it.
     """
     require_role(ORDER_ROLES)
     customer = _validate_customer(customer)
@@ -372,37 +369,13 @@ def get_retailer_stock_exposure(customer, company=None):
     )
     approved_limit = flt(get_customer_current_credit_limit(customer, company))
 
-    # 1. Physical stock held at shop (delivered less returns)
-    outward_dn = frappe.db.sql(
-        """
-        SELECT COALESCE(SUM(dni.amount), 0.0) AS total_delivered
-        FROM `tabDelivery Note Item` dni
-        JOIN `tabDelivery Note` dn ON dn.name = dni.parent
-        WHERE dn.customer = %s
-          AND dn.company = %s
-          AND dn.docstatus = 1
-          AND (dn.is_return = 0 OR dn.is_return IS NULL)
-        """,
-        (customer, company),
-        as_dict=True,
-    )
-    total_delivered = flt(outward_dn[0].total_delivered) if outward_dn else 0.0
+    from erpnext.selling.doctype.customer.customer import get_customer_outstanding
 
-    return_dn = frappe.db.sql(
-        """
-        SELECT COALESCE(SUM(ABS(dni.amount)), 0.0) AS total_returned
-        FROM `tabDelivery Note Item` dni
-        JOIN `tabDelivery Note` dn ON dn.name = dni.parent
-        WHERE dn.customer = %s
-          AND dn.company = %s
-          AND dn.docstatus = 1
-          AND dn.is_return = 1
-        """,
-        (customer, company),
-        as_dict=True,
+    # 1. Unpaid delivered & invoiced exposure (increases on DN/SI submit, decreases on Payment/Return/Credit Note)
+    stock_held_at_shop = max(
+        0.0,
+        flt(get_customer_outstanding(customer, company, ignore_outstanding_sales_order=True)),
     )
-    total_returned = flt(return_dn[0].total_returned) if return_dn else 0.0
-    stock_held_at_shop = max(0.0, total_delivered - total_returned)
 
     # 2. Pending incoming orders value (submitted Sales Orders not yet delivered)
     pending_orders = frappe.db.sql(
@@ -423,6 +396,21 @@ def get_retailer_stock_exposure(customer, company=None):
     total_exposure = stock_held_at_shop + pending_orders_value
     available_exposure = max(0.0, approved_limit - total_exposure) if approved_limit > 0 else None
     currency = frappe.get_cached_value("Company", company, "default_currency") or "INR"
+
+    roles = get_user_roles()
+    is_privileged = is_clothing_admin() or ROLE_SALES_MANAGER in roles or "System Manager" in roles
+    if not is_privileged:
+        proposed = flt(proposed_total) if proposed_total is not None else 0.0
+        over_by = 0.0
+        if approved_limit > 0 and proposed > 0 and available_exposure is not None:
+            over_by = max(0.0, proposed - available_exposure)
+        return {
+            "customer": customer,
+            "company": company,
+            "currency": currency,
+            "exceeds_limit": bool(over_by > 0),
+            "reduce_by": round(over_by, 2),
+        }
 
     return {
         "customer": customer,

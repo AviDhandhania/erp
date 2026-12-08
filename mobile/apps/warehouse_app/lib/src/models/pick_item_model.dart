@@ -11,8 +11,11 @@ class PickItemModel {
   final String itemName;
   final String? size;
   final String warehouse;
-  final int requiredQty;
-  final int pickedQty;
+  final double requiredQty;
+  final double pickedQty;
+
+  double get qty => requiredQty;
+  bool get isPicked => pickedQty >= requiredQty;
   final String? barcode;
   final String? batchNo;
   final String? serialNo;
@@ -26,7 +29,8 @@ class PickItemModel {
     required this.itemName,
     this.size,
     required this.warehouse,
-    required this.requiredQty,
+    double? requiredQty,
+    double? qty,
     this.pickedQty = 0,
     this.barcode,
     this.batchNo,
@@ -34,15 +38,15 @@ class PickItemModel {
     this.serialAndBatchBundle,
     this.hasBatch = false,
     this.hasSerial = false,
-  });
+  }) : requiredQty = requiredQty ?? qty ?? 1;
 
-  int get remainingQty => (requiredQty - pickedQty).clamp(0, requiredQty);
+  double get remainingQty => (requiredQty - pickedQty).clamp(0, requiredQty);
   bool get isFullyPicked => pickedQty >= requiredQty;
   bool get isPartiallyPicked => pickedQty > 0 && pickedQty < requiredQty;
   bool get isUnpicked => pickedQty == 0;
 
   PickItemModel copyWith({
-    int? pickedQty,
+    double? pickedQty,
     String? batchNo,
     String? serialNo,
     String? serialAndBatchBundle,
@@ -70,8 +74,8 @@ class PickItemModel {
     itemName: json['item_name'] as String? ?? '',
     size: json['size'] as String? ?? json['variant_size'] as String?,
     warehouse: json['warehouse'] as String? ?? '',
-    requiredQty: (json['qty'] as num?)?.toInt() ?? (json['stock_qty'] as num?)?.toInt() ?? 1,
-    pickedQty: (json['picked_qty'] as num?)?.toInt() ?? 0,
+    requiredQty: (json['qty'] as num?)?.toDouble() ?? (json['stock_qty'] as num?)?.toDouble() ?? 1,
+    pickedQty: (json['picked_qty'] as num?)?.toDouble() ?? 0,
     barcode: json['barcode'] as String?,
     batchNo: json['batch_no'] as String?,
     serialNo: json['serial_no'] as String?,

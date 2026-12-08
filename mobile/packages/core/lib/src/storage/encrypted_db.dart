@@ -45,7 +45,10 @@ class ClothingEncryptedDb {
       fullPath,
       options: OpenDatabaseOptions(
         version: 1,
-        password: passphrase,
+        onConfigure: (db) async {
+          final escaped = passphrase!.replaceAll("'", "''");
+          await db.rawQuery("PRAGMA key = '$escaped'");
+        },
         onCreate: (db, version) async {
           await _createTables(db);
         },
@@ -53,6 +56,18 @@ class ClothingEncryptedDb {
     );
 
     return _db!;
+  }
+
+  /// Execute a raw SQL statement on the encrypted database.
+  Future<void> execute(String sql, [List<Object?>? arguments]) async {
+    final db = await open();
+    await db.execute(sql, arguments);
+  }
+
+  /// Run a raw SQL query on the encrypted database.
+  Future<List<Map<String, Object?>>> query(String sql, [List<Object?>? arguments]) async {
+    final db = await open();
+    return db.rawQuery(sql, arguments);
   }
 
   /// Create base schemas for offline operations, caching, and sync.

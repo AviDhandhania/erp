@@ -13,6 +13,10 @@ class DispatchController {
   bool isLoading = false;
   String? errorMessage;
   DeliveryHandoffModel? recordedHandoff;
+  bool isOnline = true;
+  DeliveryHandoffModel? get activeHandoff => recordedHandoff;
+  String? get activeDeliveryNote => recordedHandoff?.deliveryNote ?? (dispatchTasks.isNotEmpty ? dispatchTasks.first.name : null);
+  String? get statusMessage => errorMessage;
 
   DispatchController({required this.fulfillmentManager});
 
@@ -80,7 +84,7 @@ class DispatchController {
         transporterName: transporterName,
         vehicleNo: vehicleNo,
         lrNo: lrNo,
-        lrDate: lrDate?.toIso8601String().substring(0, 10),
+        lrDate: lrDate,
         isOnline: isOnline,
       );
       return true;

@@ -28,14 +28,20 @@ class ReturnIntakeModel {
   final String requestId; // UUID idempotency key
 
   const ReturnIntakeModel({
-    this.quarantineName,
-    required this.deliveryNote,
+    String? quarantineName,
+    String? returnId,
+    String? deliveryNote,
+    String? originalDeliveryNote,
     required this.itemCode,
     this.itemName,
     this.size,
-    required this.returnQuantity,
-    this.deliveredQuantity = 0,
-    this.remainingReturnableQuantity = 0,
+    int? returnQuantity,
+    int? returnQty,
+    int? deliveredQuantity,
+    int? deliveredQty,
+    int? remainingReturnableQuantity,
+    int? remainingReturnableQty,
+    int? previouslyReturnedQty,
     required this.quarantineWarehouse,
     required this.returnReason,
     this.serialNo,
@@ -43,8 +49,46 @@ class ReturnIntakeModel {
     this.photoUrls = const [],
     this.notes,
     this.financialStatus,
-    required this.requestId,
-  });
+    String? requestId,
+    String? conditionOnArrival,
+    String? customer,
+  }) : quarantineName = quarantineName ?? returnId,
+       deliveryNote = deliveryNote ?? originalDeliveryNote ?? '',
+       returnQuantity = returnQuantity ?? returnQty ?? 0,
+       deliveredQuantity = deliveredQuantity ?? deliveredQty ?? 0,
+       remainingReturnableQuantity = remainingReturnableQuantity ?? remainingReturnableQty ?? ((deliveredQuantity ?? deliveredQty ?? 0) - (previouslyReturnedQty ?? 0)),
+       requestId = requestId ?? '';
+
+  String get originalDeliveryNote => deliveryNote;
+  String? get returnId => quarantineName;
+  int get returnQty => returnQuantity;
+  int get deliveredQty => deliveredQuantity;
+  int get remainingReturnableQty => remainingReturnableQuantity;
+  String get conditionOnArrival => returnReason;
+  String get customer => '';
+  int get previouslyReturnedQty => (deliveredQuantity - remainingReturnableQuantity).clamp(0, deliveredQuantity);
+  bool get isQuarantined => quarantineWarehouse.isNotEmpty;
+  List<String> get evidencePhotos => photoUrls;
+  bool canReturn(num qty) => qty > 0 && (remainingReturnableQuantity <= 0 || qty <= remainingReturnableQuantity);
+
+  ReturnIntakeModel copyWith({num? returnQty, int? returnQuantity}) => ReturnIntakeModel(
+        quarantineName: quarantineName,
+        deliveryNote: deliveryNote,
+        itemCode: itemCode,
+        itemName: itemName,
+        size: size,
+        returnQuantity: returnQuantity ?? returnQty?.toInt() ?? this.returnQuantity,
+        deliveredQuantity: deliveredQuantity,
+        remainingReturnableQuantity: remainingReturnableQuantity,
+        quarantineWarehouse: quarantineWarehouse,
+        returnReason: returnReason,
+        serialNo: serialNo,
+        batchNo: batchNo,
+        photoUrls: photoUrls,
+        notes: notes,
+        financialStatus: financialStatus,
+        requestId: requestId,
+      );
 
   bool get isValidQuantity => returnQuantity > 0 &&
       (remainingReturnableQuantity <= 0 || returnQuantity <= remainingReturnableQuantity);

@@ -1,8 +1,8 @@
 // Copyright (c) 2026, Clothing ERP Contributors. All rights reserved.
 // Use of this source code is governed by a MIT-style license.
 
-import '../models/retailer_visit_model.dart';
-import '../services/sales_visit_manager.dart';
+import '../../models/retailer_visit_model.dart';
+import '../../services/sales_visit_manager.dart';
 
 /// Screen providing geolocation check-in verification, storefront photo capture,
 /// and visit activity reporting.

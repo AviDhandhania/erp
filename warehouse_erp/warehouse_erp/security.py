@@ -78,6 +78,124 @@ def assigned_warehouses(user=None):
     return sorted(descendants)
 
 
+def assigned_warehouse_territories(user=None):
+    """Return all Territory names (including descendants) allocated to the user's warehouse(s),
+    excluding any child territories explicitly allocated to a different active warehouse."""
+    user = get_current_user(user)
+    if not frappe.db.exists("DocType", "Warehouse Location Allocation"):
+        return []
+
+    whs = set(assigned_warehouses(user))
+    all_allocs = frappe.get_all(
+        "Warehouse Location Allocation",
+        filters={"status": "Active"},
+        fields=["name", "warehouse", "warehouse_manager"],
+    )
+    if not all_allocs:
+        return []
+
+    user_alloc_names = [
+        a.name for a in all_allocs if a.warehouse_manager == user or (a.warehouse and a.warehouse in whs)
+    ]
+    if not user_alloc_names:
+        return []
+
+    other_alloc_names = [a.name for a in all_allocs if a.name not in set(user_alloc_names)]
+
+    user_direct = frappe.get_all(
+        "Warehouse Territory Link",
+        filters={"parent": ["in", user_alloc_names]},
+        pluck="territory",
+    )
+    if not user_direct:
+        return []
+
+    other_direct = (
+        frappe.get_all(
+            "Warehouse Territory Link",
+            filters={"parent": ["in", other_alloc_names]},
+            pluck="territory",
+        )
+        if other_alloc_names
+        else []
+    )
+
+    def _bounds(territory_name):
+        return frappe.db.get_value("Territory", territory_name, ["lft", "rgt"], as_dict=True)
+
+    def _descendants(bounds):
+        return set(
+            frappe.get_all(
+                "Territory",
+                filters={"lft": [">=", bounds.lft], "rgt": ["<=", bounds.rgt]},
+                pluck="name",
+            )
+        )
+
+    user_bounds = [(t, _bounds(t)) for t in user_direct]
+    other_bounds = [(ot, _bounds(ot)) for ot in other_direct]
+
+    result = set()
+    for t, tb in user_bounds:
+        if not tb:
+            result.add(t)
+            continue
+        expanded = _descendants(tb)
+        # Exclude any territory (and its descendants) explicitly allocated to another warehouse
+        # that is a strict descendant of `t` (most-specific-territory-wins).
+        for ot, ob in other_bounds:
+            if ob and tb.lft < ob.lft and ob.rgt <= tb.rgt:
+                expanded -= _descendants(ob)
+        result.update(expanded)
+
+    return sorted(result)
+
+
+def set_pick_list_territory_warehouse(doc, method=None):
+    """Default Pick List warehouse from the Sales Order's allocated territory warehouse."""
+    if getattr(doc, "parent_warehouse", None):
+        return
+    so_names = {
+        loc.sales_order for loc in (doc.get("locations") or []) if getattr(loc, "sales_order", None)
+    }
+    if not so_names:
+        return
+    so_name = next(iter(so_names))
+    so_territory = frappe.db.get_value("Sales Order", so_name, "territory")
+    if not so_territory:
+        customer = frappe.db.get_value("Sales Order", so_name, "customer")
+        if customer:
+            so_territory = frappe.db.get_value("Customer", customer, "territory")
+    wh = get_warehouse_for_territory(so_territory)
+    if wh:
+        doc.parent_warehouse = wh
+
+
+def get_warehouse_for_territory(territory):
+    """Return the active allocated primary warehouse for a territory (walking up parent territories)."""
+    if not territory or not frappe.db.exists("DocType", "Warehouse Location Allocation"):
+        return None
+    curr = territory
+    visited = set()
+    while curr and curr not in visited:
+        visited.add(curr)
+        row = frappe.db.sql(
+            """
+            SELECT wla.warehouse
+            FROM `tabWarehouse Territory Link` wtl
+            JOIN `tabWarehouse Location Allocation` wla ON wla.name = wtl.parent
+            WHERE wtl.territory = %s AND wla.status = 'Active'
+            LIMIT 1
+            """,
+            (curr,),
+            as_dict=True,
+        )
+        if row:
+            return row[0].warehouse
+        curr = frappe.db.get_value("Territory", curr, "parent_territory")
+    return None
+
+
 def warehouse_has_permission(doc, ptype="read", user=None, **kwargs):
     user = get_current_user(user)
     if is_warehouse_admin(user):

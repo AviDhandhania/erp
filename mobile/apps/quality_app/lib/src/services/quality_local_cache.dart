@@ -93,6 +93,7 @@ class QualityLocalCache {
   }
 
   Future<List<ProductionCycleModel>> getCachedCycles({String? supplier, String? status}) async {
+    await initializeSchema();
     String query = 'SELECT payload_json FROM local_production_cycles WHERE 1=1';
     final args = <dynamic>[];
 

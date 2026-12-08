@@ -13,6 +13,8 @@ required_apps = ["erpnext", "insights", "india_compliance"]
 
 doctype_js = {
 	"Retailer Application": "public/js/retailer_application.js",
+	"Customer": "public/js/customer.js",
+	"Sales Order": "public/js/sales_order.js",
 }
 
 add_to_apps_screen = [
@@ -55,6 +57,12 @@ override_whitelisted_methods = {
 }
 
 doc_events = {
+	"Customer": {
+		"onload": "sales_erp.security.strip_customer_fields_for_rsm",
+	},
+	"Retailer Application": {
+		"onload": "sales_erp.security.strip_retailer_application_fields_for_asm",
+	},
 	"Item": {
 		"on_update": "sales_erp.gallery.cleanup_removed_gallery_files",
 	},

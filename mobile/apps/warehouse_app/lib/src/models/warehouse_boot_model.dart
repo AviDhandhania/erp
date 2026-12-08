@@ -26,14 +26,15 @@ class WarehouseBootModel {
     this.apiVersion = 'v1',
     this.appVersion = '1.0.0',
     required this.user,
-    required this.role,
+    String? role,
+    String? operationalRole,
     required this.assignedWarehouses,
     required this.serverTime,
     this.featureFlags = const {},
     this.defaultWarehouse,
     this.sessionId,
     this.queues = const WorkQueueSummaryModel(),
-  });
+  }) : role = role ?? operationalRole ?? '';
 
   bool get isWarehouseManager => role == 'Clothing Warehouse Manager';
   bool get isBusinessAdmin => role == 'Clothing Business Administrator' || role == 'System Manager';

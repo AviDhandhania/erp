@@ -288,6 +288,7 @@ def intake_customer_return(
 
     return_dn.append("items", item_row)
     return_dn.flags.ignore_permissions = True
+    return_dn.flags.skip_auto_quarantine = True
     return_dn.insert()
     return_dn.submit()
 
@@ -1037,4 +1038,82 @@ def approve_return_disposition(
         target_warehouse=target_warehouse,
         supplier_claim_amount=supplier_claim_amount,
     )
+
+
+@frappe.whitelist()
+def get_quarantine_warehouse_for_company(company=None):
+    """Return the non-group Quarantine Warehouse for the given company."""
+    filters = {"is_group": 0, "warehouse_name": ["like", "%Quarantine Warehouse%"]}
+    if company:
+        filters["company"] = company
+    wh = frappe.db.get_value("Warehouse", filters, "name")
+    if not wh:
+        filters["warehouse_name"] = ["like", "%Quarantine%"]
+        wh = frappe.db.get_value("Warehouse", filters, "name")
+    return wh
+
+
+def set_return_quarantine_warehouse(doc, method=None):
+    """Force Return Delivery Notes to target the company's Quarantine Warehouse."""
+    if not frappe.utils.cint(getattr(doc, "is_return", 0)):
+        return
+    if getattr(doc.flags, "skip_auto_quarantine", False):
+        return
+    wh = get_quarantine_warehouse_for_company(getattr(doc, "company", None))
+    if not wh:
+        return
+    doc.set_warehouse = wh
+    for item in doc.get("items") or []:
+        item.warehouse = wh
+
+
+def sync_sales_order_delivered_qty(doc, method=None):
+    """Sync custom_delivered_qty on linked Sales Orders when a Delivery Note is submitted or cancelled."""
+    if not frappe.db.has_column("Sales Order", "custom_delivered_qty"):
+        return
+    so_names = {item.against_sales_order for item in (doc.get("items") or []) if item.against_sales_order}
+    for so_name in so_names:
+        total_del = frappe.db.sql(
+            "SELECT COALESCE(SUM(delivered_qty), 0) FROM `tabSales Order Item` WHERE parent = %s",
+            (so_name,),
+        )[0][0]
+        frappe.db.set_value("Sales Order", so_name, "custom_delivered_qty", frappe.utils.flt(total_del), update_modified=False)
+
+
+def on_return_delivery_note_submit(doc, method=None):
+    """Auto-create Return Quarantine records when a native Return Delivery Note is submitted."""
+    sync_sales_order_delivered_qty(doc)
+    if not frappe.utils.cint(getattr(doc, "is_return", 0)):
+        return
+    if getattr(doc.flags, "skip_auto_quarantine", False):
+        return
+    if not frappe.db.exists("DocType", "Return Quarantine"):
+        return
+
+    default_wh = get_quarantine_warehouse_for_company(getattr(doc, "company", None))
+    for item in doc.get("items") or []:
+        qty = abs(frappe.utils.flt(item.qty))
+        if qty <= 0:
+            continue
+        if frappe.db.exists(
+            "Return Quarantine",
+            {"return_delivery_note": doc.name, "item_code": item.item_code},
+        ):
+            continue
+        frappe.get_doc(
+            {
+                "doctype": "Return Quarantine",
+                "retailer": doc.customer,
+                "delivery_note": doc.return_against or doc.name,
+                "return_delivery_note": doc.name,
+                "item_code": item.item_code,
+                "quantity": float(qty),
+                "quarantine_warehouse": item.warehouse or default_wh,
+                "return_reason": "Customer Return",
+                "inspection_status": "Quarantined",
+                "inspected_by": frappe.session.user,
+                "inspected_on": frappe.utils.now_datetime(),
+            }
+        ).insert(ignore_permissions=True)
+
 

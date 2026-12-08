@@ -115,10 +115,10 @@ def get_mobile_retailers(search=None, group=None, page=1, page_size=50) -> dict:
     today = nowdate()
     for r in retailers:
         exp = get_retailer_stock_exposure(r.name)
-        r["approved_limit"] = exp["approved_limit"]
-        r["total_exposure"] = exp["total_exposure"]
-        r["available_exposure"] = exp["available_exposure"] or 0.0
-        r["exceeds_limit"] = exp["exceeds_limit"]
+        r["approved_limit"] = exp.get("approved_limit")
+        r["total_exposure"] = exp.get("total_exposure")
+        r["available_exposure"] = exp.get("available_exposure") or 0.0
+        r["exceeds_limit"] = exp.get("exceeds_limit", False)
 
         rsm_st = get_customer_rsm_visit_status(r.name, today)
         r["cadence_status"] = rsm_st.get("status", "OK")
@@ -138,10 +138,12 @@ def get_mobile_retailers(search=None, group=None, page=1, page_size=50) -> dict:
 def get_mobile_catalogue(search=None, style_code=None, collection=None, page=1, page_size=50) -> dict:
     """Mobile catalogue endpoint retrieving garment styles, colourways, and variant matrix."""
     require_role(MOBILE_SALES_ROLES)
-    filters = {}
-    if collection:
-        filters["collection"] = collection
-    return get_catalogue(search=search, style_code=style_code, filters=filters, page=page, page_size=page_size)
+    return get_catalogue(
+        search=search or style_code,
+        collection=collection,
+        page=page,
+        page_size=page_size,
+    )
 
 
 @frappe.whitelist(methods=["POST"])

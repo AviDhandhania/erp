@@ -34,7 +34,14 @@ after_migrate = "warehouse_erp.install.after_migrate"
 
 app_include_js = [
 	"/assets/warehouse_erp/js/clothing_scanner.js",
+	"/assets/warehouse_erp/js/warehouse_ui_helper.js",
 ]
+
+doctype_js = {
+	"Pick List": "public/js/pick_list.js",
+	"Delivery Note": "public/js/delivery_note.js",
+	"Stock Entry": "public/js/stock_entry.js",
+}
 
 extend_bootinfo = "warehouse_erp.boot.restrict_warehouse_app_visibility"
 boot_session = "warehouse_erp.boot.restrict_warehouse_app_visibility"
@@ -56,4 +63,15 @@ permission_query_conditions = {
 	"Pick List": "warehouse_erp.security.get_pick_list_conditions",
 	"Delivery Note": "warehouse_erp.security.get_delivery_note_conditions",
 	"Delivery Handoff": "warehouse_erp.security.get_delivery_handoff_conditions",
+}
+
+doc_events = {
+	"Delivery Note": {
+		"before_insert": "warehouse_erp.returns.set_return_quarantine_warehouse",
+		"on_submit": "warehouse_erp.returns.on_return_delivery_note_submit",
+		"on_cancel": "warehouse_erp.returns.sync_sales_order_delivered_qty",
+	},
+	"Pick List": {
+		"before_insert": "warehouse_erp.security.set_pick_list_territory_warehouse",
+	},
 }

@@ -2,6 +2,13 @@
 import os
 from frappe.app import application as frappe_application, application_with_statics
 
+try:
+    import sales_erp
+    import warehouse_erp
+    import quality_erp
+except Exception:
+    pass
+
 
 def _single_site(handler):
     def application(environ, start_response):

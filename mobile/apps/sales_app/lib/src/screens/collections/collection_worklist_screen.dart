@@ -1,8 +1,8 @@
 // Copyright (c) 2026, Clothing ERP Contributors. All rights reserved.
 // Use of this source code is governed by a MIT-style license.
 
-import '../controllers/collections_controller.dart';
-import '../models/collection_model.dart';
+import '../../controllers/collections_controller.dart';
+import '../../models/collection_model.dart';
 
 /// Screen presenting the territory-scoped 90–120 day collection worklist based on native ERPNext
 /// Accounts Receivable data.

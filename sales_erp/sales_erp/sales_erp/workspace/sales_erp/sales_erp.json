@@ -31,8 +31,8 @@
  "shortcuts": [
   {
    "label": "Clothing Orders",
-   "link_to": "clothing-orders",
-   "type": "Page"
+   "link_to": "Sales Order",
+   "type": "DocType"
   },
   {
    "label": "Apparel Catalog",
@@ -60,7 +60,7 @@
    "hidden": 0,
    "is_query_report": 0,
    "label": "Field Sales & Retailers",
-   "link_count": 8,
+   "link_count": 10,
    "onboard": 0,
    "type": "Card Break"
   },
@@ -69,8 +69,8 @@
    "is_query_report": 0,
    "label": "Clothing Orders",
    "link_count": 0,
-   "link_to": "clothing-orders",
-   "link_type": "Page",
+   "link_to": "Sales Order",
+   "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
   },
@@ -100,6 +100,16 @@
    "label": "Retailer Applications",
    "link_count": 0,
    "link_to": "Retailer Application",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Retailer Credit Limit Requests",
+   "link_count": 0,
+   "link_to": "Retailer Credit Limit Request",
    "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
@@ -166,6 +176,16 @@
   },
   {
    "hidden": 0,
+   "is_query_report": 1,
+   "label": "Retailer Cadence & Exposure Report",
+   "link_count": 0,
+   "link_to": "Retailer Cadence and Exposure Report",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
    "is_query_report": 0,
    "label": "Apparel & Catalog",
    "link_count": 4,
@@ -179,16 +199,6 @@
    "link_count": 0,
    "link_to": "clothing-catalogue",
    "link_type": "Page",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Garment Styles & Items",
-   "link_count": 0,
-   "link_to": "Item",
-   "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
   },
@@ -209,6 +219,16 @@
    "link_count": 0,
    "link_to": "product-pricing",
    "link_type": "Page",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Clothing Sales Settings",
+   "link_count": 0,
+   "link_to": "Clothing Sales Settings",
+   "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
   }

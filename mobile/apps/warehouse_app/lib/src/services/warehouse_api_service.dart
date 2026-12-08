@@ -28,10 +28,10 @@ class WarehouseApiService {
   // -------------------------------------------------------------------------
 
   Future<WarehouseBootModel> getBoot() async {
-    final response = await apiClient.get<Map<String, dynamic>>(
+    final response = await apiClient.get(
       '/api/method/warehouse_erp.mobile_api.get_mobile_warehouse_boot',
     );
-    return WarehouseBootModel.fromJson(response.data);
+    return WarehouseBootModel.fromJson(response);
   }
 
   // -------------------------------------------------------------------------
@@ -53,18 +53,18 @@ class WarehouseApiService {
       if (search != null && search.isNotEmpty) 'search': search,
     };
 
-    final response = await apiClient.get<Map<String, dynamic>>(
+    final response = await apiClient.get(
       '/api/method/warehouse_erp.mobile_api.get_mobile_tasks',
       queryParams: queryParams,
     );
 
-    final rawTasks = response.data['tasks'] as List<dynamic>? ?? [];
+    final rawTasks = response['tasks'] as List<dynamic>? ?? [];
     final items = rawTasks
         .whereType<Map<String, dynamic>>()
         .map((t) => FulfillmentTaskModel.fromJson(t))
         .toList();
 
-    final pagination = response.data['pagination'] as Map<String, dynamic>? ?? {};
+    final pagination = response['pagination'] as Map<String, dynamic>? ?? {};
 
     return PaginatedResponse<FulfillmentTaskModel>(
       items: items,
@@ -75,14 +75,14 @@ class WarehouseApiService {
   }
 
   Future<Map<String, dynamic>> getTaskDetail(String taskType, String name) async {
-    final response = await apiClient.get<Map<String, dynamic>>(
+    final response = await apiClient.get(
       '/api/method/warehouse_erp.mobile_api.get_mobile_task_detail',
       queryParams: {
         'task_type': taskType,
         'name': name,
       },
     );
-    return response.data;
+    return response;
   }
 
   Future<List<WorkQueueModel>> getWorkQueues({
@@ -94,12 +94,12 @@ class WarehouseApiService {
       if (warehouse != null) 'warehouse': warehouse,
     };
 
-    final response = await apiClient.get<Map<String, dynamic>>(
+    final response = await apiClient.get(
       '/api/method/warehouse_erp.mobile_api.get_mobile_work_queues',
       queryParams: queryParams,
     );
 
-    final rawQueues = response.data['queues'] as List<dynamic>? ?? [];
+    final rawQueues = response['queues'] as List<dynamic>? ?? [];
     return rawQueues
         .whereType<Map<String, dynamic>>()
         .map((q) => WorkQueueModel.fromJson(q))
@@ -112,24 +112,26 @@ class WarehouseApiService {
 
   Future<Map<String, dynamic>> verifyScan({
     required String pickList,
-    required String location,
+    String? location,
+    String? locationId,
     required String barcode,
     int quantity = 1,
     String? warehouse,
     String? requestId,
   }) async {
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final loc = location ?? locationId ?? '';
+    final response = await apiClient.post(
       '/api/method/warehouse_erp.mobile_api.verify_mobile_scan',
       idempotencyKey: requestId,
       body: {
         'pick_list': pickList,
-        'location': location,
+        'location': loc,
         'barcode': barcode,
         'quantity': quantity,
         if (warehouse != null) 'warehouse': warehouse,
       },
     );
-    return response.data;
+    return response;
   }
 
   Future<Map<String, dynamic>> undoScan({
@@ -138,7 +140,7 @@ class WarehouseApiService {
     String? barcode,
     int quantity = 1,
   }) async {
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final response = await apiClient.post(
       '/api/method/warehouse_erp.mobile_api.undo_mobile_scan',
       body: {
         'pick_list': pickList,
@@ -147,15 +149,15 @@ class WarehouseApiService {
         'quantity': quantity,
       },
     );
-    return response.data;
+    return response;
   }
 
   Future<Map<String, dynamic>> completePick(String pickList) async {
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final response = await apiClient.post(
       '/api/method/warehouse_erp.mobile_api.complete_mobile_pick',
       body: {'pick_list': pickList},
     );
-    return response.data;
+    return response;
   }
 
   Future<Map<String, dynamic>> splitShortageRow({
@@ -163,7 +165,7 @@ class WarehouseApiService {
     required String locationId,
     required int unpickedQty,
   }) async {
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final response = await apiClient.post(
       '/api/method/warehouse_erp.fulfillment.split_pick_shortage_row',
       body: {
         'pick_list': pickList,
@@ -171,7 +173,7 @@ class WarehouseApiService {
         'shortage_qty': unpickedQty,
       },
     );
-    return response.data;
+    return response;
   }
 
   // -------------------------------------------------------------------------
@@ -179,15 +181,15 @@ class WarehouseApiService {
   // -------------------------------------------------------------------------
 
   Future<Map<String, dynamic>> createDeliveryNote(String pickList) async {
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final response = await apiClient.post(
       '/api/method/warehouse_erp.mobile_api.create_mobile_delivery_note',
       body: {'pick_list': pickList},
     );
-    return response.data;
+    return response;
   }
 
   Future<PackingPackageModel> createPackingSlip(PackingPackageModel package) async {
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final response = await apiClient.post(
       '/api/method/warehouse_erp.mobile_api.create_mobile_packing_slip',
       body: {
         'delivery_note': package.deliveryNote,
@@ -202,7 +204,7 @@ class WarehouseApiService {
         'dimension_uom': package.dimensionUom,
       },
     );
-    return PackingPackageModel.fromJson(response.data);
+    return PackingPackageModel.fromJson(response);
   }
 
   Future<Map<String, dynamic>> dispatchDelivery({
@@ -212,7 +214,7 @@ class WarehouseApiService {
     String? lrNo,
     String? lrDate,
   }) async {
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final response = await apiClient.post(
       '/api/method/warehouse_erp.mobile_api.dispatch_mobile_delivery',
       body: {
         'delivery_note': deliveryNote,
@@ -222,16 +224,16 @@ class WarehouseApiService {
         if (lrDate != null) 'lr_date': lrDate,
       },
     );
-    return response.data;
+    return response;
   }
 
   Future<DeliveryHandoffModel> recordHandoff(DeliveryHandoffModel handoff) async {
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final response = await apiClient.post(
       '/api/method/warehouse_erp.mobile_api.record_mobile_handoff',
       idempotencyKey: handoff.requestId,
       body: handoff.toJson(),
     );
-    return DeliveryHandoffModel.fromJson(response.data);
+    return DeliveryHandoffModel.fromJson(response);
   }
 
   // -------------------------------------------------------------------------
@@ -239,7 +241,7 @@ class WarehouseApiService {
   // -------------------------------------------------------------------------
 
   Future<ReturnIntakeModel> intakeReturn(ReturnIntakeModel returnModel) async {
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final response = await apiClient.post(
       '/api/method/warehouse_erp.mobile_api.intake_mobile_return',
       idempotencyKey: returnModel.requestId,
       body: {
@@ -255,18 +257,18 @@ class WarehouseApiService {
         'request_id': returnModel.requestId,
       },
     );
-    return ReturnIntakeModel.fromJson(response.data);
+    return ReturnIntakeModel.fromJson(response);
   }
 
   Future<Map<String, dynamic>> getReturnsDashboard({String? warehouse}) async {
     final queryParams = <String, String>{
       if (warehouse != null) 'warehouse': warehouse,
     };
-    final response = await apiClient.get<Map<String, dynamic>>(
+    final response = await apiClient.get(
       '/api/method/warehouse_erp.mobile_api.get_mobile_returns_dashboard',
       queryParams: queryParams,
     );
-    return response.data;
+    return response;
   }
 
   // -------------------------------------------------------------------------
@@ -278,7 +280,7 @@ class WarehouseApiService {
     required String refurbishmentWarehouse,
     String? requestId,
   }) async {
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final response = await apiClient.post(
       '/api/method/warehouse_erp.mobile_api.move_mobile_refurbishment',
       idempotencyKey: requestId,
       body: {
@@ -287,7 +289,7 @@ class WarehouseApiService {
         if (requestId != null) 'request_id': requestId,
       },
     );
-    return response.data;
+    return response;
   }
 
   Future<Map<String, dynamic>> assignRefurbishment({
@@ -300,7 +302,7 @@ class WarehouseApiService {
     String? notes,
     String? requestId,
   }) async {
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final response = await apiClient.post(
       '/api/method/warehouse_erp.mobile_api.assign_mobile_refurbishment',
       idempotencyKey: requestId,
       body: {
@@ -314,7 +316,7 @@ class WarehouseApiService {
         if (requestId != null) 'request_id': requestId,
       },
     );
-    return response.data;
+    return response;
   }
 
   Future<Map<String, dynamic>> completeRefurbishmentWork({
@@ -326,7 +328,7 @@ class WarehouseApiService {
     bool requireReinspection = true,
     String? requestId,
   }) async {
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final response = await apiClient.post(
       '/api/method/warehouse_erp.mobile_api.complete_mobile_refurbishment_work',
       idempotencyKey: requestId,
       body: {
@@ -339,26 +341,90 @@ class WarehouseApiService {
         if (requestId != null) 'request_id': requestId,
       },
     );
-    return response.data;
+    return response;
   }
 
   Future<Map<String, dynamic>> completeRefurbishment({
-    required String quarantineName,
-    required String targetSaleableWarehouse,
+    String? quarantineName,
+    String? targetSaleableWarehouse,
+    String? taskId,
+    String? operationType,
     String? notes,
     String? requestId,
   }) async {
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final qName = quarantineName ?? taskId ?? '';
+    final tWarehouse = targetSaleableWarehouse ?? '';
+    final response = await apiClient.post(
       '/api/method/warehouse_erp.mobile_api.complete_mobile_refurbishment',
       idempotencyKey: requestId,
       body: {
-        'quarantine_name': quarantineName,
-        'target_saleable_warehouse': targetSaleableWarehouse,
+        'quarantine_name': qName,
+        'target_saleable_warehouse': tWarehouse,
+        if (operationType != null) 'operation_type': operationType,
         if (notes != null) 'notes': notes,
         if (requestId != null) 'request_id': requestId,
       },
     );
-    return response.data;
+    return response;
+  }
+
+  Future<Map<String, dynamic>> restockToSaleable({
+    required String taskId,
+    required String saleableWarehouse,
+  }) async {
+    final response = await apiClient.post(
+      '/api/method/warehouse_erp.mobile_api.restock_mobile_to_saleable',
+      body: {
+        'task_id': taskId,
+        'saleable_warehouse': saleableWarehouse,
+      },
+    );
+    return response;
+  }
+
+  Future<Map<String, dynamic>> packCarton({
+    required String deliveryNote,
+    required List<PackingModel> packages,
+    String? requestId,
+  }) => apiClient.post(
+        '/api/method/warehouse_erp.mobile_api.pack_mobile_carton',
+        idempotencyKey: requestId,
+        body: {
+          'delivery_note': deliveryNote,
+          'packages': packages.map((p) => p.toJson()).toList(),
+        },
+      );
+
+  Future<Map<String, dynamic>> recordCustomerReturn({
+    String? deliveryNote,
+    String? originalDeliveryNote,
+    required String itemCode,
+    required num returnQty,
+    required String quarantineWarehouse,
+    required String returnReason,
+    String? conditionOnArrival,
+    List<Map<String, dynamic>>? evidencePhotos,
+    String? customer,
+    String? batchNo,
+    String? serialNo,
+    String? requestId,
+  }) async {
+    return apiClient.post(
+      '/api/method/warehouse_erp.mobile_api.intake_mobile_return',
+      idempotencyKey: requestId,
+      body: {
+        'delivery_note': deliveryNote ?? originalDeliveryNote ?? '',
+        'item_code': itemCode,
+        'return_qty': returnQty,
+        'quarantine_warehouse': quarantineWarehouse,
+        'return_reason': returnReason,
+        if (conditionOnArrival != null) 'condition_on_arrival': conditionOnArrival,
+        if (evidencePhotos != null) 'evidence_photos': evidencePhotos,
+        if (customer != null) 'customer': customer,
+        if (batchNo != null) 'batch_no': batchNo,
+        if (serialNo != null) 'serial_no': serialNo,
+      },
+    );
   }
 
   // -------------------------------------------------------------------------
@@ -371,7 +437,7 @@ class WarehouseApiService {
     String? labelType,
     String labelFormat = 'html',
   }) async {
-    final response = await apiClient.get<Map<String, dynamic>>(
+    final response = await apiClient.get(
       '/api/method/warehouse_erp.mobile_api.get_mobile_document_label',
       queryParams: {
         'doctype': doctype,
@@ -380,7 +446,7 @@ class WarehouseApiService {
         'label_format': labelFormat,
       },
     );
-    return DocumentLabelModel.fromJson(response.data);
+    return DocumentLabelModel.fromJson(response);
   }
 
   Future<Map<String, dynamic>> printTaskLabel({
@@ -390,7 +456,7 @@ class WarehouseApiService {
     String labelFormat = 'html',
     bool simulateFailure = false,
   }) async {
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final response = await apiClient.post(
       '/api/method/warehouse_erp.mobile_api.print_mobile_task_label',
       body: {
         'doctype': doctype,
@@ -400,7 +466,7 @@ class WarehouseApiService {
         'simulate_failure': simulateFailure ? 1 : 0,
       },
     );
-    return response.data;
+    return response;
   }
 
   // -------------------------------------------------------------------------
@@ -411,13 +477,13 @@ class WarehouseApiService {
     String barcode, {
     String operation = 'picking',
   }) async {
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final response = await apiClient.post(
       '/api/method/warehouse_erp.barcodes.resolve_scan',
       body: {
         'barcode': barcode,
         'operation': operation,
       },
     );
-    return response.data;
+    return response;
   }
 }

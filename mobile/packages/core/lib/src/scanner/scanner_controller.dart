@@ -15,6 +15,8 @@ enum ScannerSource {
 }
 
 /// Normalized Scan Event payload.
+typedef BarcodeScanEvent = MobileScanEvent;
+
 class MobileScanEvent {
   final String rawText;
   final String normalizedText;
@@ -27,12 +29,17 @@ class MobileScanEvent {
     required this.source,
     DateTime? timestamp,
   }) : timestamp = timestamp ?? DateTime.now().toUtc();
+
+  String get rawCode => rawText;
 }
 
 /// Abstract Hardware Feedback Delegate (Audio, Haptic, Flash).
 abstract class ScannerFeedbackDelegate {
   Future<void> onScanSuccess();
   Future<void> onScanError();
+
+  Future<void> onSuccess([String? message]) => onScanSuccess();
+  Future<void> onError([String? message]) => onScanError();
 }
 
 /// Unified Mobile Scanner Controller.
@@ -127,6 +134,10 @@ class MobileScannerController {
   }
 
   /// Ingest OEM broadcast intent (Zebra DataWedge, Honeywell Edge).
+  Future<void> handleHardwareWedgeBurst(String raw) async {
+    handleBroadcastIntentBarcode(raw.trim());
+  }
+
   void handleBroadcastIntentBarcode(String barcode) {
     ingestScan(barcode, source: ScannerSource.broadcastIntent);
   }

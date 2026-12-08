@@ -393,7 +393,50 @@ def configure_launcher():
     frappe.clear_cache()
 
 
+def ensure_sales_operational_permissions_and_filters():
+    """Ensure Custom DocPerms and List View standard filters survive bench migrate / updates."""
+    def _upsert_custom_docperm(doctype, role, perms):
+        name = frappe.db.get_value(
+            "Custom DocPerm", {"parent": doctype, "role": role, "permlevel": 0}, "name"
+        )
+        if name:
+            frappe.db.set_value("Custom DocPerm", name, perms)
+        else:
+            frappe.get_doc({
+                "doctype": "Custom DocPerm",
+                "parent": doctype,
+                "parenttype": "DocType",
+                "parentfield": "permissions",
+                "role": role,
+                "permlevel": 0,
+                **perms,
+            }).insert(ignore_permissions=True)
+
+    _upsert_custom_docperm("Sales Order", "Clothing Area Sales Manager", {"read": 1, "write": 1, "create": 1, "report": 1})
+    _upsert_custom_docperm("Sales Order", "Clothing Regional Sales Manager", {"read": 1, "write": 1, "create": 1, "submit": 1, "cancel": 1, "report": 1})
+    _upsert_custom_docperm("Customer", "Clothing Area Sales Manager", {"read": 0, "write": 0, "create": 0, "report": 0, "export": 0, "select": 1})
+    _upsert_custom_docperm("Customer", "Clothing Regional Sales Manager", {"read": 1, "report": 1})
+    _upsert_custom_docperm("Contact", "Clothing Area Sales Manager", {"read": 1, "write": 1, "create": 1})
+    _upsert_custom_docperm("Contact", "Clothing Regional Sales Manager", {"read": 1, "write": 1, "create": 1})
+    _upsert_custom_docperm("Retailer Visit", "Clothing Area Sales Manager", {"read": 1, "write": 1, "create": 1, "report": 1})
+    _upsert_custom_docperm("Retailer Visit", "Clothing Regional Sales Manager", {"read": 1, "write": 1, "create": 1, "report": 1})
+
+    for dt, fields in {
+        "Sales Order": ["customer", "status", "territory", "transaction_date"],
+        "Customer": ["customer_name", "customer_group", "territory"],
+    }.items():
+        for fn in fields:
+            frappe.make_property_setter({
+                "doctype": dt,
+                "fieldname": fn,
+                "property": "in_standard_filter",
+                "value": "1",
+                "property_type": "Check",
+            })
+
+
 def after_migrate():
     ensure_module_app_mapped()
     after_install()
     ensure_sales_erp_sidebar()
+    ensure_sales_operational_permissions_and_filters()

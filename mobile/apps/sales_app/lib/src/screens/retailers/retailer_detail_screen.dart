@@ -1,7 +1,7 @@
 // Copyright (c) 2026, Clothing ERP Contributors. All rights reserved.
 // Use of this source code is governed by a MIT-style license.
 
-import '../models/retailer_model.dart';
+import '../../models/retailer_model.dart';
 
 /// Screen presenting the detailed profile and operational status of a retailer.
 class RetailerDetailScreen {

@@ -1,8 +1,8 @@
 // Copyright (c) 2026, Clothing ERP Contributors. All rights reserved.
 // Use of this source code is governed by a MIT-style license.
 
-import '../models/retailer_application_model.dart';
-import '../services/sales_application_manager.dart';
+import '../../models/retailer_application_model.dart';
+import '../../services/sales_application_manager.dart';
 
 /// Screen enabling Regional Sales Managers to review pending applications, update commercial
 /// assessments, propose initial exposure limits, and approve/reject/request information.

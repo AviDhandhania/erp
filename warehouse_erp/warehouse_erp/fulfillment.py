@@ -34,7 +34,7 @@ FULFILLMENT_ROLES = {
     ROLE_BUSINESS_ADMIN,
 }
 SHORTAGE_RESOLUTION_ROLES = {ROLE_WAREHOUSE_MANAGER, ROLE_BUSINESS_ADMIN}
-TASK_TYPES = {"pick": "Pick List", "delivery": "Delivery Note"}
+TASK_TYPES = {"pick": "Pick List", "delivery": "Delivery Note", "orders": "Sales Order"}
 TASK_STATES = {"all", "draft", "submitted", "cancelled"}
 MAX_TASK_PAGE_SIZE = 50
 MAX_PICK_SCAN_QUANTITY = 100_000
@@ -64,6 +64,61 @@ def get_fulfillment_tasks(task_type="pick", state="all", search=None, page=1, pa
     search = str(search or "").strip()[:80]
     page = max(cint(page), 1)
     page_size = min(max(cint(page_size), 1), MAX_TASK_PAGE_SIZE)
+
+    if task_type == "orders":
+        from warehouse_erp.security import assigned_warehouse_territories
+
+        territories = None if is_warehouse_admin() else list(assigned_warehouse_territories())
+        if territories is not None and not territories:
+            return {
+                "tasks": [],
+                "task_type": task_type,
+                "pagination": {"page": page, "page_size": page_size, "has_more": False},
+            }
+        so_filters = [
+            ["Sales Order", "docstatus", "=", 1],
+            ["Sales Order", "status", "in", ["To Deliver and Bill", "To Deliver"]],
+        ]
+        if territories is not None:
+            so_filters.append(["Sales Order", "territory", "in", territories])
+        query = {
+            "doctype": "Sales Order",
+            "filters": so_filters,
+            "fields": [
+                "name",
+                "customer",
+                "customer_name",
+                "status",
+                "docstatus",
+                "modified",
+                "delivery_date",
+                "total_qty",
+                "set_warehouse",
+            ],
+            "distinct": 1,
+            "order_by": "delivery_date asc, modified desc",
+            "start": (page - 1) * page_size,
+            "limit": page_size + 1,
+            "ignore_permissions": True,
+        }
+        if search:
+            pattern = f"%{search}%"
+            query["or_filters"] = {
+                "name": ["like", pattern],
+                "customer": ["like", pattern],
+                "customer_name": ["like", pattern],
+            }
+        rows = frappe.get_all(**query)
+        return {
+            "tasks": rows[:page_size],
+            "task_type": task_type,
+            "pagination": {
+                "page": page,
+                "page_size": page_size,
+                "has_more": len(rows) > page_size,
+            },
+        }
+
     filters = {}
     if state == "draft":
         filters["docstatus"] = 0

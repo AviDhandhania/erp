@@ -29,6 +29,21 @@ class MockPrinterApiService implements WarehouseApiService {
   }
 
   @override
+  Future<Map<String, dynamic>> printTaskLabel({
+    required String doctype,
+    required String name,
+    String? labelType,
+    String labelFormat = 'html',
+    bool simulateFailure = false,
+  }) async {
+    return {
+      'status': 'Printed',
+      'reprint_count': 1,
+      'watermark': '',
+    };
+  }
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -44,7 +59,7 @@ void main() {
       printerService = PrinterService(apiService: mockApi);
       printerController = PrinterController(printerService: printerService);
 
-      final secureStorage = KeyStoreSecureStorage();
+      final secureStorage = InMemorySecureStorage();
       final encryptedDb = ClothingEncryptedDb(
         dbName: 'test_warehouse_conflicts.db',
         secureStorage: secureStorage,
@@ -131,7 +146,7 @@ void main() {
       );
 
       expect(printed, isFalse);
-      expect(printerController.errorMessage, contains('SecurityException: Label payload contains sensitive credentials'));
+      expect(printerController.errorMessage, contains('SecurityException: Printer payload security violation: Detected forbidden sensitive credential.'));
     });
 
     test('WarehouseConflictModel correctly stores and manages multi-device race conflicts', () async {

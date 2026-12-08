@@ -1,8 +1,8 @@
 // Copyright (c) 2026, Clothing ERP Contributors. All rights reserved.
 // Use of this source code is governed by a MIT-style license.
 
-import '../controllers/cart_controller.dart';
-import '../models/cart_order_model.dart';
+import '../../controllers/cart_controller.dart';
+import '../../models/cart_order_model.dart';
 
 /// Screen presenting the active sales cart, server repricing preflight, exposure verification,
 /// and order placement.

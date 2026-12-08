@@ -79,6 +79,8 @@ bench get-app --branch "$INSIGHTS_REF" --skip-assets https://github.com/frappe/i
 [[ $(git -C apps/insights rev-parse HEAD) == "$INSIGHTS_COMMIT" ]] || { echo 'Insights tag no longer matches the release manifest.' >&2; exit 1; }
 bench get-app --branch "$INDIA_COMPLIANCE_REF" --skip-assets https://github.com/resilient-tech/india-compliance.git
 [[ $(git -C apps/india_compliance rev-parse HEAD) == "$INDIA_COMPLIANCE_COMMIT" ]] || { echo 'India Compliance tag no longer matches the release manifest.' >&2; exit 1; }
+bench get-app --branch "${HRMS_REF:-version-16}" --skip-assets https://github.com/frappe/hrms.git
+bench get-app --branch "${GEO_EXTENSION_REF:-main}" --skip-assets https://github.com/sudopotito/geo_extension.git
 "$DESTINATION/bench/env/bin/pip" install -e "$DESTINATION/source"
 ln -s "$DESTINATION/source/sales_erp/sales_erp" apps/sales_erp
 ln -s "$DESTINATION/source/warehouse_erp/warehouse_erp" apps/warehouse_erp

@@ -13,9 +13,10 @@ class MockReturnsApiService implements WarehouseApiService {
 
   @override
   Future<Map<String, dynamic>> recordCustomerReturn({
-    required String originalDeliveryNote,
+    String? deliveryNote,
+    String? originalDeliveryNote,
     required String itemCode,
-    required double returnQty,
+    required num returnQty,
     required String returnReason,
     required String quarantineWarehouse,
     String? conditionOnArrival,
@@ -23,10 +24,11 @@ class MockReturnsApiService implements WarehouseApiService {
     String? customer,
     String? batchNo,
     String? serialNo,
+    String? requestId,
   }) async {
     recordedCalls.add({
       'call': 'recordCustomerReturn',
-      'originalDeliveryNote': originalDeliveryNote,
+      'originalDeliveryNote': originalDeliveryNote ?? deliveryNote ?? '',
       'itemCode': itemCode,
       'returnQty': returnQty,
       'returnReason': returnReason,
@@ -42,14 +44,17 @@ class MockReturnsApiService implements WarehouseApiService {
 
   @override
   Future<Map<String, dynamic>> completeRefurbishment({
-    required String taskId,
-    required String operationType,
+    String? quarantineName,
+    String? targetSaleableWarehouse,
+    String? taskId,
+    String? operationType,
     String? notes,
+    String? requestId,
   }) async {
     recordedCalls.add({
       'call': 'completeRefurbishment',
-      'taskId': taskId,
-      'operationType': operationType,
+      'taskId': taskId ?? quarantineName ?? '',
+      'operationType': operationType ?? '',
     });
     return {
       'success': true,
@@ -89,7 +94,7 @@ void main() {
 
     setUp(() async {
       mockApi = MockReturnsApiService();
-      final secureStorage = KeyStoreSecureStorage();
+      final secureStorage = InMemorySecureStorage();
       final encryptedDb = ClothingEncryptedDb(
         dbName: 'test_warehouse_returns.db',
         secureStorage: secureStorage,
@@ -112,9 +117,9 @@ void main() {
         returnId: 'RET-001',
         originalDeliveryNote: 'DN-2026-00088',
         itemCode: 'SHIRT-BLUE-L',
-        deliveredQty: 20.0,
-        previouslyReturnedQty: 5.0,
-        returnQty: 3.0,
+        deliveredQty: 20,
+        previouslyReturnedQty: 5,
+        returnQty: 3,
         quarantineWarehouse: 'Quarantine - North Central',
         returnReason: 'Fabric Bleeding / Stitching Defect',
       );
@@ -130,9 +135,9 @@ void main() {
         returnId: 'RET-001',
         originalDeliveryNote: 'DN-2026-00088',
         itemCode: 'SHIRT-BLUE-L',
-        deliveredQty: 20.0,
-        previouslyReturnedQty: 5.0,
-        returnQty: 2.0,
+        deliveredQty: 20,
+        previouslyReturnedQty: 5,
+        returnQty: 2,
         quarantineWarehouse: 'Quarantine - North Central',
         returnReason: 'Defective Stitching',
       );
@@ -154,7 +159,7 @@ void main() {
       final pendingTask = RefurbishmentModel(
         taskId: 'REFURB-001',
         itemCode: 'SHIRT-BLUE-L',
-        quantity: 2.0,
+        quantity: 2,
         quarantineWarehouse: 'Quarantine - North Central',
         saleableWarehouse: 'Finished Goods - North Central',
         defectDescription: 'Loose button on collar',
@@ -183,7 +188,7 @@ void main() {
       final uninspectedTask = RefurbishmentModel(
         taskId: 'REFURB-001',
         itemCode: 'SHIRT-BLUE-L',
-        quantity: 2.0,
+        quantity: 2,
         quarantineWarehouse: 'Quarantine - North Central',
         saleableWarehouse: 'Finished Goods - North Central',
         defectDescription: 'Loose button',
@@ -205,7 +210,7 @@ void main() {
       final clearedTask = RefurbishmentModel(
         taskId: 'REFURB-001',
         itemCode: 'SHIRT-BLUE-L',
-        quantity: 2.0,
+        quantity: 2,
         quarantineWarehouse: 'Quarantine - North Central',
         saleableWarehouse: 'Finished Goods - North Central',
         defectDescription: 'Loose button',

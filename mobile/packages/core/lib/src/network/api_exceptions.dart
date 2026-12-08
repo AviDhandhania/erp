@@ -39,6 +39,13 @@ enum ClothingErrorCode {
 }
 
 /// Rich, Typed API Exception for Mobile Clients.
+class NetworkException implements Exception {
+  final String message;
+  const NetworkException({required this.message});
+  @override
+  String toString() => 'NetworkException: $message';
+}
+
 class ClothingApiException implements Exception {
   final int statusCode;
   final ClothingErrorCode errorCode;
@@ -53,6 +60,14 @@ class ClothingApiException implements Exception {
     this.details,
     DateTime? timestamp,
   }) : timestamp = timestamp ?? DateTime.now().toUtc();
+
+  bool get isSessionRevoked =>
+      statusCode == 401 ||
+      errorCode == ClothingErrorCode.authExpired ||
+      errorCode == ClothingErrorCode.unauthorizedRole;
+
+  bool get isBusinessConflict =>
+      statusCode == 409 || errorCode == ClothingErrorCode.concurrencyConflict;
 
   @override
   String toString() => 'ClothingApiException(status: $statusCode, code: ${errorCode.code}, message: $message)';

@@ -1,8 +1,8 @@
 // Copyright (c) 2026, Clothing ERP Contributors. All rights reserved.
 // Use of this source code is governed by a MIT-style license.
 
-import '../controllers/visits_controller.dart';
-import '../models/retailer_visit_model.dart';
+import '../../controllers/visits_controller.dart';
+import '../../models/retailer_visit_model.dart';
 
 /// Screen presenting the scheduled visit queues across Monthly, SIS, Seasonal, and RSM 80-day obligations.
 class VisitQueueScreen {

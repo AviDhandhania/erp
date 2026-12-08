@@ -95,7 +95,7 @@ class SalesOrderManager {
               'delivery_date': cart.deliveryDate.toIso8601String().substring(0, 10),
             },
             errorMessage: e.message,
-            serverErrorCode: e.errorCode,
+            serverErrorCode: e.errorCode.code,
             failedAt: DateTime.now(),
           ));
         }

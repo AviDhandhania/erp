@@ -1,7 +1,7 @@
 // Copyright (c) 2026, Clothing ERP Contributors. All rights reserved.
 // Use of this source code is governed by a MIT-style license.
 
-import '../models/catalogue_model.dart';
+import '../../models/catalogue_model.dart';
 
 /// Screen presenting a garment template style, colourway, and size variant matrix.
 class ProductDetailScreen {

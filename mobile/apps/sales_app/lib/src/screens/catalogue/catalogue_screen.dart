@@ -1,8 +1,8 @@
 // Copyright (c) 2026, Clothing ERP Contributors. All rights reserved.
 // Use of this source code is governed by a MIT-style license.
 
-import '../controllers/catalogue_controller.dart';
-import '../models/catalogue_model.dart';
+import '../../controllers/catalogue_controller.dart';
+import '../../models/catalogue_model.dart';
 
 /// Screen displaying the garment catalogue subset with offline caching and barcode scanning.
 class CatalogueScreen {

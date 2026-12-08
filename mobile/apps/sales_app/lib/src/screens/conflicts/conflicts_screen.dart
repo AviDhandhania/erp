@@ -1,8 +1,8 @@
 // Copyright (c) 2026, Clothing ERP Contributors. All rights reserved.
 // Use of this source code is governed by a MIT-style license.
 
-import '../controllers/conflicts_controller.dart';
-import '../models/conflict_model.dart';
+import '../../controllers/conflicts_controller.dart';
+import '../../models/conflict_model.dart';
 
 /// Screen presenting rejected offline operations requiring manual user resolution.
 class ConflictsScreen {

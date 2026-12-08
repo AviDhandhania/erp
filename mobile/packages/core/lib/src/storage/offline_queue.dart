@@ -119,16 +119,17 @@ class OfflineMutationQueue {
 
   /// Enqueue a mutation for synchronization.
   Future<String> enqueue({
-    required String operationType,
+    String? id,
+    String operationType = 'api_call',
     required String endpoint,
     required Map<String, dynamic> payload,
-    required String userId,
-    required String deviceId,
+    String userId = '',
+    String deviceId = '',
     int schemaVersion = 1,
     String? explicitIdempotencyKey,
   }) async {
     final db = await encryptedDb.open();
-    final idempotencyKey = explicitIdempotencyKey ?? const Uuid().v4();
+    final idempotencyKey = explicitIdempotencyKey ?? id ?? const Uuid().v4();
     final now = DateTime.now().toUtc();
 
     final envelope = OfflineMutationEnvelope(

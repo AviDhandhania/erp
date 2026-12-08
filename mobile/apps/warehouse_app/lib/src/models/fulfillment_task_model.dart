@@ -12,29 +12,48 @@ class FulfillmentTaskModel {
   final String customerName;
   final String warehouse;
   final String status; // 'Draft' | 'Open' | 'Completed' | 'Cancelled'
+
+  String get referenceDoc => _referenceDoc ?? name;
+  String? get wave => _wave ?? waveId;
+  int get totalItems => totalQty;
+  int get pickedItems => pickedQty;
+  int get remainingItems => (totalQty - pickedQty) < 0 ? 0 : (totalQty - pickedQty);
+  bool get isComplete => totalQty > 0 && pickedQty >= totalQty;
   final int totalQty;
   final int pickedQty;
   final double progressPercent;
   final String? waveId;
+  final String? _wave;
+  final String? _referenceDoc;
   final String? routeId;
   final bool hasShortage;
   final DateTime? deliveryDate;
 
   const FulfillmentTaskModel({
-    required this.taskType,
+    String? taskType,
     required this.name,
-    required this.customer,
-    required this.customerName,
+    String? customer,
+    String? customerName,
     required this.warehouse,
     required this.status,
-    required this.totalQty,
-    this.pickedQty = 0,
+    int? totalQty,
+    int? totalItems,
+    int? pickedQty,
+    int? pickedItems,
     this.progressPercent = 0.0,
     this.waveId,
+    String? wave,
+    String? referenceDoc,
     this.routeId,
     this.hasShortage = false,
     this.deliveryDate,
-  });
+  })  : taskType = taskType ?? 'pick',
+        customer = customer ?? '',
+        customerName = customerName ?? '',
+        totalQty = totalQty ?? totalItems ?? 0,
+        pickedQty = pickedQty ?? pickedItems ?? 0,
+        _wave = wave,
+        _referenceDoc = referenceDoc;
 
   bool get isCompleted => status == 'Completed' || (totalQty > 0 && pickedQty >= totalQty);
   bool get isOpen => status == 'Open' || status == 'Draft';

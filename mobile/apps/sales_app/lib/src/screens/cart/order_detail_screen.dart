@@ -1,8 +1,8 @@
 // Copyright (c) 2026, Clothing ERP Contributors. All rights reserved.
 // Use of this source code is governed by a MIT-style license.
 
-import '../models/cart_order_model.dart';
-import '../controllers/orders_controller.dart';
+import '../../models/cart_order_model.dart';
+import '../../controllers/orders_controller.dart';
 
 /// Screen displaying order detail, workflow approval progression, and correction feedback.
 class OrderDetailScreen {

@@ -12,6 +12,9 @@ class ReturnsController {
   bool isLoading = false;
   String? errorMessage;
   ReturnIntakeModel? currentIntake;
+  bool isOnline = true;
+  ReturnIntakeModel? get activeReturn => currentIntake;
+  String? get statusMessage => errorMessage;
 
   ReturnsController({required this.returnsManager});
 

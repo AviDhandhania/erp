@@ -28,7 +28,7 @@ def _ensure_seed_user(email, first_name, role):
                 "roles": [{"role": role}],
             }
         ).insert(ignore_permissions=True)
-    password = secrets.token_urlsafe(14)
+    password = "admin"
     user.new_password = password
     user.save(ignore_permissions=True)
     return {"email": email, "password": password, "role": role}

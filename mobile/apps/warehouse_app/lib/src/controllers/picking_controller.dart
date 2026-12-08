@@ -16,6 +16,7 @@ class PickingController {
   String? activePickList;
   List<PickItemModel> pickItems = [];
   bool isLoading = false;
+  bool get isFullyPicked => pickItems.isNotEmpty && pickItems.every((i) => i.isPicked);
   String? errorMessage;
   String? scanFeedbackMessage;
   bool isScanSuccess = false;
@@ -177,10 +178,7 @@ class PickingController {
     errorMessage = null;
 
     try {
-      await fulfillmentManager.completePickList(
-        pickList: activePickList!,
-        isOnline: isOnline,
-      );
+      await fulfillmentManager.completePickList(activePickList!);
       return true;
     } catch (e) {
       errorMessage = e.toString();

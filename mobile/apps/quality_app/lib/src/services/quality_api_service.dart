@@ -45,7 +45,7 @@ class QualityApiService {
 
     final res = await apiClient.get(
       '/api/method/quality_erp.quality.get_quality_dashboard_summary',
-      queryParameters: queryParams,
+      queryParams: queryParams,
     );
 
     final data = res['message'] as Map<String, dynamic>? ?? res;
@@ -63,7 +63,7 @@ class QualityApiService {
   }) async {
     final res = await apiClient.get(
       '/api/method/quality_erp.quality.get_checklist_template',
-      queryParameters: {
+      queryParams: {
         'item_group': itemGroup,
         if (version != null) 'version': version.toString(),
       },
@@ -145,7 +145,7 @@ class QualityApiService {
   }) async {
     final res = await apiClient.get(
       '/api/method/quality_erp.quality.compare_inspection_revisions',
-      queryParameters: {
+      queryParams: {
         'original_name': originalName,
         'revision_name': revisionName,
       },
@@ -200,7 +200,7 @@ class QualityApiService {
   }) async {
     final res = await apiClient.get(
       '/api/method/quality_erp.quality.get_quality_dashboard_summary',
-      queryParameters: {
+      queryParams: {
         if (status != null) 'quarantine_status': status,
       },
     );
@@ -256,7 +256,7 @@ class QualityApiService {
   }) async {
     final res = await apiClient.get(
       '/api/method/quality_erp.quality.get_production_go_ahead_review_bundle',
-      queryParameters: {'cycle_name': cycleName},
+      queryParams: {'cycle_name': cycleName},
     );
     final data = res['message'] as Map<String, dynamic>? ?? res;
     return GateReviewBundleModel.fromJson(data);
@@ -290,7 +290,7 @@ class QualityApiService {
   }) async {
     final res = await apiClient.get(
       '/api/method/quality_erp.quality.get_final_inspection_review_bundle',
-      queryParameters: {'cycle_name': cycleName},
+      queryParams: {'cycle_name': cycleName},
     );
     final data = res['message'] as Map<String, dynamic>? ?? res;
     return GateReviewBundleModel.fromJson(data);

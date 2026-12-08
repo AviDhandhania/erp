@@ -38,7 +38,7 @@ class WarehouseHomeController {
   }
 
   /// Loads manager context and strictly validates role.
-  /// Rejects unauthorized roles (e.g. operators) and wipes session immediately.
+  /// Rejects unauthorized roles (e.g. operators) and wipes session immediately (SecurityException / 403).
   Future<void> loadDashboard() async {
     isLoading = true;
     errorMessage = null;
@@ -50,8 +50,10 @@ class WarehouseHomeController {
       // Strict role check: must be Clothing Warehouse Manager or Business Admin
       if (!boot.hasAuthorizedManagerRole) {
         await sessionLifecycle.wipeSessionAndCache();
-        throw const SecurityException(
-          'Access denied: User does not possess an authorized Clothing Warehouse Manager role.',
+        throw ClothingApiException(
+          statusCode: 403,
+          errorCode: ClothingErrorCode.unauthorizedRole,
+          message: 'Access denied: User does not possess an authorized Clothing Warehouse Manager role.',
         );
       }
 
@@ -67,13 +69,10 @@ class WarehouseHomeController {
       isOnline = true;
     } on ClothingApiException catch (e) {
       errorMessage = e.message;
-      if (e.isSessionRevoked) {
+      if (e.isSessionRevoked || e.statusCode == 403) {
         await sessionLifecycle.wipeSessionAndCache();
       }
-    } on SecurityException catch (e) {
-      errorMessage = e.message;
-      await sessionLifecycle.wipeSessionAndCache();
-      rethrow;
+      if (e.statusCode == 403) rethrow;
     } catch (e) {
       errorMessage = 'Network connection unavailable. Operating in offline mode.';
       isOnline = false;

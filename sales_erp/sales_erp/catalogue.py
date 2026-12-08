@@ -137,10 +137,15 @@ def _product_images(item_codes):
         fields=["parent", "image", "caption", "idx"],
         order_by="parent asc, idx asc",
     )
+    seen = defaultdict(set)
     for row in rows:
         if row.image:
+            img_url = row.image.replace("/assets/clothing_erp/", "/assets/sales_erp/")
+            if img_url in seen[row.parent]:
+                continue
+            seen[row.parent].add(img_url)
             images[row.parent].append(
-                {"image": row.image, "caption": row.caption or ""}
+                {"image": img_url, "caption": row.caption or ""}
             )
     return images
 
@@ -338,6 +343,56 @@ def get_catalogue_filters():
             limit=500,
         )
         metadata[key] = [row.get(fieldname) for row in rows if row.get(fieldname)]
+    if frappe.has_permission("Customer", "read"):
+        retailers = frappe.get_list(
+            "Customer",
+            filters={"disabled": 0},
+            fields=["name", "customer_name", "customer_group", "territory", "mobile_no", "email_id", "primary_address"],
+            order_by="customer_name asc",
+            limit=500,
+        )
+    else:
+        from sales_erp.security import get_salesperson_customer_conditions
+        cond = get_salesperson_customer_conditions() or "1=1"
+        retailers = frappe.db.sql(
+            f"""
+            SELECT name, customer_name, customer_group, territory, mobile_no, email_id, primary_address
+            FROM `tabCustomer`
+            WHERE disabled = 0 AND ({cond})
+            ORDER BY customer_name ASC
+            LIMIT 500
+            """,
+            as_dict=True,
+        )
+    missing_addr_names = [r["name"] for r in retailers if not r.get("primary_address")]
+    if missing_addr_names:
+        links = frappe.get_all(
+            "Dynamic Link",
+            filters={
+                "link_doctype": "Customer",
+                "link_name": ["in", missing_addr_names],
+                "parenttype": "Address",
+            },
+            fields=["link_name", "parent"],
+            order_by="creation desc",
+        )
+        addr_map = {}
+        for l in links:
+            addr_map.setdefault(l.link_name, l.parent)
+        if addr_map:
+            addrs = frappe.get_all(
+                "Address",
+                filters={"name": ["in", list(set(addr_map.values()))]},
+                fields=["name", "address_line1", "city", "state", "pincode", "country"],
+            )
+            addr_by_name = {a["name"]: a for a in addrs}
+            for r in retailers:
+                if not r.get("primary_address") and r["name"] in addr_map:
+                    a = addr_by_name.get(addr_map[r["name"]])
+                    if a:
+                        r["primary_address"] = ", ".join(
+                            p for p in [a.get("address_line1"), a.get("city"), a.get("state"), a.get("pincode"), a.get("country")] if p
+                        )
     return {
         "item_groups": frappe.get_list(
             "Item Group",
@@ -349,12 +404,6 @@ def get_catalogue_filters():
         "brands": frappe.get_list(
             "Brand", pluck="name", order_by="name asc", limit=500
         ),
-        "retailers": frappe.get_list(
-            "Customer",
-            filters={"disabled": 0},
-            fields=["name", "customer_name"],
-            order_by="customer_name asc",
-            limit=500,
-        ),
+        "retailers": retailers,
         **metadata,
     }

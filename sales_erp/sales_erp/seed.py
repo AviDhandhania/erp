@@ -269,6 +269,7 @@ def _ensure_brand(name):
 
 
 def _ensure_seed_user(email, first_name, role):
+    from frappe.utils.password import update_password
     if frappe.db.exists("User", email):
         user = frappe.get_doc("User", email)
         if role not in {row.role for row in user.roles}:
@@ -284,9 +285,8 @@ def _ensure_seed_user(email, first_name, role):
                 "roles": [{"role": role}],
             }
         ).insert(ignore_permissions=True)
-    password = secrets.token_urlsafe(14)
-    user.new_password = password
-    user.save(ignore_permissions=True)
+    password = "admin"
+    update_password(email, password)
     return {"email": email, "password": password, "role": role}
 
 
@@ -590,6 +590,92 @@ def _receive_initial_stock(company, variants):
     return entry.name
 
 
+
+def _ensure_page_desk_permissions():
+    existing = frappe.db.get_value("Custom DocPerm", {"parent": "Page", "role": "Desk User"})
+    if not existing:
+        cdp = frappe.get_doc({
+            "doctype": "Custom DocPerm",
+            "parent": "Page",
+            "parenttype": "DocType",
+            "parentfield": "permissions",
+            "role": "Desk User",
+            "read": 1,
+            "export": 1,
+            "print": 1,
+            "email": 1,
+            "permlevel": 0,
+        })
+        cdp.insert(ignore_permissions=True)
+        frappe.clear_cache(doctype="Page")
+
+
+
+def _ensure_module_profiles():
+    _ensure_bench_apps_registered()
+    all_modules = frappe.get_all("Module Def", pluck="name")
+    profiles = {
+        "Sales ERP Only": "Sales ERP",
+        "Warehouse ERP Only": "Warehouse ERP",
+        "Quality ERP Only": "Quality ERP",
+    }
+    for prof_name, allowed_mod in profiles.items():
+        blocked = [m for m in all_modules if m != allowed_mod]
+        if frappe.db.exists("Module Profile", prof_name):
+            doc = frappe.get_doc("Module Profile", prof_name)
+            if doc.is_locked:
+                doc.unlock()
+            existing_blocked = {b.module for b in doc.block_modules}
+            if existing_blocked != set(blocked):
+                doc.block_modules = []
+                for b in blocked:
+                    doc.append("block_modules", {"module": b})
+                doc.save(ignore_permissions=True)
+        else:
+            frappe.get_doc({
+                "doctype": "Module Profile",
+                "module_profile_name": prof_name,
+                "block_modules": [{"module": b} for b in blocked]
+            }).insert(ignore_permissions=True)
+
+    user_profile_map = {
+        "test-asm-north@example.invalid": ("Sales ERP Only", "Sales ERP", "sales_erp"),
+        "test-asm-south@example.invalid": ("Sales ERP Only", "Sales ERP", "sales_erp"),
+        "test-rsm@example.invalid": ("Sales ERP Only", "Sales ERP", "sales_erp"),
+        "test-warehouse-manager@example.invalid": ("Warehouse ERP Only", "Warehouse ERP", "warehouse_erp"),
+        "test-quality-manager@example.invalid": ("Quality ERP Only", "Quality ERP", "quality_erp"),
+        "test-quality-inspector@example.invalid": ("Quality ERP Only", "Quality ERP", "quality_erp"),
+    }
+    for u, (prof, ws, app) in user_profile_map.items():
+        if frappe.db.exists("User", u):
+            user_doc = frappe.get_doc("User", u)
+            user_doc.module_profile = prof
+            user_doc.default_workspace = ws
+            user_doc.default_app = app
+            user_doc.save(ignore_permissions=True)
+
+
+
+def _ensure_bench_apps_registered():
+    import os
+    sites_path = getattr(frappe.local, "sites_path", None)
+    if not sites_path:
+        sites_path = os.path.join(frappe.get_site_path(), "..")
+    apps_file = os.path.join(sites_path, "apps.txt")
+    if os.path.exists(apps_file):
+        with open(apps_file, "r") as f:
+            apps = [line.strip() for line in f if line.strip()]
+        needed = ["sales_erp", "warehouse_erp", "quality_erp", "clothing_erp"]
+        modified = False
+        for app in needed:
+            if app not in apps:
+                apps.append(app)
+                modified = True
+        if modified:
+            with open(apps_file, "w") as f:
+                f.write("\n".join(apps) + "\n")
+
+
 def seed_catalogue():
     """Create the fictional catalogue, users, territories and retailer hierarchy."""
     _require_development_site()
@@ -599,6 +685,9 @@ def seed_catalogue():
         frappe.throw(frappe._("Configure a default Selling Price List before seeding."))
 
     item_group = _ensure_item_group()
+    _ensure_page_desk_permissions()
+    _ensure_module_profiles()
+    _ensure_bench_apps_registered()
     field_sales = _seed_test_accounts_and_assignments(company)
     for brand in {product["brand"] for product in PRODUCTS}:
         _ensure_brand(brand)
@@ -615,6 +704,7 @@ def seed_catalogue():
             _ensure_price(variant.name, price_list, product["rate"])
         all_variants.extend(variants)
     stock_entry = _receive_initial_stock(company, all_variants)
+    set_universal_test_passwords("admin")
     frappe.db.commit()
     return {
         "company": company.name,
@@ -645,3 +735,23 @@ def seed_all():
     except Exception:
         pass
     return res
+
+def set_universal_test_passwords(password="admin"):
+    from frappe.utils.password import update_password
+    users = [
+        "Administrator",
+        "test-business-admin@example.invalid",
+        "test-rsm@example.invalid",
+        "test-asm-north@example.invalid",
+        "test-asm-south@example.invalid",
+        "test-warehouse-manager@example.invalid",
+        "test-quality-manager@example.invalid",
+        "test-quality-inspector@example.invalid",
+    ]
+    updated = []
+    for email in users:
+        if frappe.db.exists("User", email):
+            update_password(email, password)
+            updated.append(email)
+    frappe.db.commit()
+    return {"password": password, "updated_users": updated}

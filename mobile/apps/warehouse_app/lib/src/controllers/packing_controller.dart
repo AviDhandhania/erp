@@ -13,6 +13,9 @@ class PackingController {
   bool isLoading = false;
   String? errorMessage;
   PackingPackageModel? createdPackage;
+  bool isOnline = true;
+  String? get activePickList => packTasks.isNotEmpty ? packTasks.first.name : null;
+  List<PackingPackageModel> get packages => createdPackage != null ? [createdPackage!] : const [];
 
   PackingController({required this.fulfillmentManager});
 

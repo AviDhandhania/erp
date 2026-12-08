@@ -18,9 +18,13 @@ class MockWarehouseApiService implements WarehouseApiService {
   Future<Map<String, dynamic>> verifyScan({
     required String barcode,
     required String pickList,
-    required String locationId,
+    String? location,
+    String? locationId,
     int quantity = 1,
+    String? warehouse,
+    String? requestId,
   }) async {
+    final loc = location ?? locationId ?? '';
     if (simulateOffline) {
       throw const NetworkException(message: 'Connection refused: offline');
     }
@@ -28,13 +32,13 @@ class MockWarehouseApiService implements WarehouseApiService {
       'call': 'verifyScan',
       'barcode': barcode,
       'pickList': pickList,
-      'locationId': locationId,
+      'locationId': loc,
       'quantity': quantity,
     });
     return verifyScanResponses[barcode] ?? {
       'valid': true,
       'item_code': 'TSHIRT-BLK-M',
-      'location_id': locationId,
+      'location_id': loc,
       'picked_qty': quantity,
       'remaining_qty': 0,
       'batch_no': null,
@@ -72,6 +76,24 @@ class MockWarehouseApiService implements WarehouseApiService {
   }
 
   @override
+  Future<Map<String, dynamic>> completePick(String pickList) =>
+      completePickList(pickList: pickList);
+
+  @override
+  Future<Map<String, dynamic>> splitShortageRow({
+    required String pickList,
+    required String locationId,
+    required int unpickedQty,
+    String resolution = 'backorder',
+  }) =>
+      splitShortage(
+        pickList: pickList,
+        locationId: locationId,
+        unpickedQty: unpickedQty.toDouble(),
+        resolution: resolution,
+      );
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -83,7 +105,7 @@ void main() {
 
     setUp(() async {
       mockApi = MockWarehouseApiService();
-      final secureStorage = KeyStoreSecureStorage();
+      final secureStorage = InMemorySecureStorage();
       final encryptedDb = ClothingEncryptedDb(
         dbName: 'test_warehouse_picking.db',
         secureStorage: secureStorage,
@@ -141,7 +163,7 @@ void main() {
       );
 
       final receivedScans = <String>[];
-      final sub = scanner.scanStream.listen(receivedScans.add);
+      final sub = scanner.scanStream.listen((e) => receivedScans.add(e.rawCode));
 
       // Simulate keyboard wedge typing burst (<50ms inter-character)
       await scanner.handleHardwareWedgeBurst('BARCODE-TSHIRT-BLK-M\n');

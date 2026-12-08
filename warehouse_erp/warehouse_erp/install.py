@@ -303,7 +303,134 @@ def migrate_warehouse_operators_to_managers():
     frappe.clear_cache()
 
 
+def ensure_warehouse_standard_filters():
+    """Ensure Warehouse Manager permissions and top-bar standard filters survive bench migrate."""
+    name = frappe.db.get_value(
+        "Custom DocPerm",
+        {"parent": "Sales Order", "role": "Clothing Warehouse Manager", "permlevel": 0},
+        "name",
+    )
+    if name:
+        frappe.db.set_value("Custom DocPerm", name, {"read": 1, "select": 1, "report": 1})
+    else:
+        frappe.get_doc({
+            "doctype": "Custom DocPerm",
+            "parent": "Sales Order",
+            "parenttype": "DocType",
+            "parentfield": "permissions",
+            "role": "Clothing Warehouse Manager",
+            "permlevel": 0,
+            "read": 1,
+            "select": 1,
+            "report": 1,
+        }).insert(ignore_permissions=True)
+
+    cust_perm = frappe.db.get_value(
+        "Custom DocPerm",
+        {"parent": "Customer", "role": "Clothing Warehouse Manager", "permlevel": 0},
+        "name",
+    )
+    if cust_perm:
+        frappe.db.set_value("Custom DocPerm", cust_perm, {"select": 1, "read": 0})
+    else:
+        frappe.get_doc({
+            "doctype": "Custom DocPerm",
+            "parent": "Customer",
+            "parenttype": "DocType",
+            "parentfield": "permissions",
+            "role": "Clothing Warehouse Manager",
+            "permlevel": 0,
+            "select": 1,
+            "read": 0,
+        }).insert(ignore_permissions=True)
+
+    for dt in ("Address", "Contact"):
+        perm = frappe.db.get_value(
+            "Custom DocPerm",
+            {"parent": dt, "role": "Clothing Warehouse Manager", "permlevel": 0},
+            "name",
+        )
+        if perm:
+            frappe.db.set_value("Custom DocPerm", perm, {"read": 1, "select": 1})
+        else:
+            frappe.get_doc({
+                "doctype": "Custom DocPerm",
+                "parent": dt,
+                "parenttype": "DocType",
+                "parentfield": "permissions",
+                "role": "Clothing Warehouse Manager",
+                "permlevel": 0,
+                "read": 1,
+                "select": 1,
+            }).insert(ignore_permissions=True)
+
+    if frappe.db.exists("DocType", "Return Quarantine"):
+        rq_perm = frappe.db.get_value(
+            "Custom DocPerm",
+            {"parent": "Return Quarantine", "role": "Clothing Warehouse Manager", "permlevel": 0},
+            "name",
+        )
+        if rq_perm:
+            frappe.db.set_value("Custom DocPerm", rq_perm, {"read": 1, "select": 1})
+        else:
+            frappe.get_doc({
+                "doctype": "Custom DocPerm",
+                "parent": "Return Quarantine",
+                "parenttype": "DocType",
+                "parentfield": "permissions",
+                "role": "Clothing Warehouse Manager",
+                "permlevel": 0,
+                "read": 1,
+                "select": 1,
+            }).insert(ignore_permissions=True)
+
+    # Show Pieces Delivered in Sales Order and Delivery Note list views
+    if not frappe.db.exists("Custom Field", {"dt": "Sales Order", "fieldname": "custom_delivered_qty"}):
+        frappe.get_doc({
+            "doctype": "Custom Field",
+            "dt": "Sales Order",
+            "fieldname": "custom_delivered_qty",
+            "label": "Pieces Delivered",
+            "fieldtype": "Float",
+            "insert_after": "total_qty",
+            "read_only": 1,
+            "in_list_view": 1,
+        }).insert(ignore_permissions=True)
+
+    if not frappe.db.exists(
+        "Property Setter",
+        {"doc_type": "Delivery Note", "field_name": "total_qty", "property": "in_list_view"},
+    ):
+        frappe.get_doc({
+            "doctype": "Property Setter",
+            "doctype_or_field": "DocField",
+            "doc_type": "Delivery Note",
+            "field_name": "total_qty",
+            "property": "in_list_view",
+            "property_type": "Check",
+            "value": "1",
+        }).insert(ignore_permissions=True)
+
+    for dt, fields in {
+        "Sales Order": ["customer", "status", "territory", "transaction_date"],
+        "Pick List": ["customer", "purpose", "parent_warehouse", "status"],
+        "Delivery Note": ["customer", "status", "posting_date", "set_warehouse"],
+        "Packing Slip": ["delivery_note", "from_case_no"],
+        "Stock Entry": ["stock_entry_type", "purpose", "from_warehouse", "to_warehouse", "posting_date"],
+        "Warehouse": ["warehouse_name", "parent_warehouse", "warehouse_type", "is_group"],
+    }.items():
+        for fn in fields:
+            frappe.make_property_setter({
+                "doctype": dt,
+                "fieldname": fn,
+                "property": "in_standard_filter",
+                "value": "1",
+                "property_type": "Check",
+            })
+
+
 def after_migrate():
     after_install()
     migrate_warehouse_operators_to_managers()
     ensure_warehouse_erp_sidebar()
+    ensure_warehouse_standard_filters()

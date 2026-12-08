@@ -43,9 +43,9 @@ class ReturnIntakeScreen {
               'is_quarantined': activeReturn.isQuarantined,
               'photos_count': activeReturn.evidencePhotos.length,
               'evidence_photos': activeReturn.evidencePhotos.map((p) => {
-                'photo_id': p.photoId,
-                'caption': p.caption,
-                'sha256': p.sha256Checksum,
+                'photo_id': p,
+                'caption': p,
+                'sha256': '',
               }).toList(),
             },
       'supported_return_reasons': [

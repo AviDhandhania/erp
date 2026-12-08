@@ -24,6 +24,10 @@ class ProcessedPhotoEvidence {
     required this.byteSize,
     required this.fileName,
   });
+
+  String get sanitizedPath => fileName;
+  String get sha256Hash => sha256Checksum;
+  int get fileSizeBytes => byteSize;
 }
 
 /// Safe Photo Evidence Manager.
@@ -32,7 +36,13 @@ class ProcessedPhotoEvidence {
 /// 1. Strips all EXIF GPS coordinates, camera serial numbers, and device PII before upload.
 /// 2. Bounded dimensions (max 1920x1080) and file size (max 2MB).
 /// 3. Computes cryptographic SHA-256 checksum for immutable tamper-evidence.
+typedef SafePhoto = ProcessedPhotoEvidence;
+
 class SafePhotoManager {
+  Future<ProcessedPhotoEvidence> processAndSanitize({required File sourceFile, String? tag}) async {
+    final bytes = await sourceFile.readAsBytes();
+    return processImageBytes(bytes, fileName: tag != null ? '${tag}_${sourceFile.path.split('/').last}' : sourceFile.path.split('/').last);
+  }
   static const int maxDimensionPx = 1920;
   static const int maxSizeBytes = 2 * 1024 * 1024; // 2MB
 

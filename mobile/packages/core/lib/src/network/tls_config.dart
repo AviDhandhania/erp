@@ -2,6 +2,7 @@
 // Use of this source code is governed by a MIT-style license.
 
 import 'dart:io';
+import 'package:crypto/crypto.dart';
 
 /// Secure TLS Configuration with Hostname Validation and Pinning Support.
 ///
@@ -43,7 +44,8 @@ class ClothingTlsConfig {
 
     // 2. Strict Pinning Verification if configured
     if (enforcePinning && pinnedSpkiHashes.isNotEmpty) {
-      final certSha256 = cert.sha256.map((b) => b.toRadixString(16).padLeft(2, '0')).join(':').toUpperCase();
+      final digest = sha256.convert(cert.der);
+      final certSha256 = digest.bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join(':').toUpperCase();
       if (!pinnedSpkiHashes.contains(certSha256)) {
         stderr.writeln(
           '[SECURITY ALERT] Certificate pin mismatch for $host: $certSha256 not in pinned SPKI hashes.',

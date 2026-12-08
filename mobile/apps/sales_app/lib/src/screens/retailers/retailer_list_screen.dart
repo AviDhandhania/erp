@@ -1,8 +1,8 @@
 // Copyright (c) 2026, Clothing ERP Contributors. All rights reserved.
 // Use of this source code is governed by a MIT-style license.
 
-import '../controllers/retailer_directory_controller.dart';
-import '../models/retailer_model.dart';
+import '../../controllers/retailer_directory_controller.dart';
+import '../../models/retailer_model.dart';
 
 /// Screen displaying the territory-scoped list of authorized retailers.
 class RetailerListScreen {

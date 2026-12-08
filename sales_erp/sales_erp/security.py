@@ -170,6 +170,24 @@ def _warehouse_document_conditions(doctype, user=None):
 
 
 def sales_order_conditions(user=None):
+    user = get_current_user(user)
+    roles = get_user_roles(user)
+    if not is_clothing_admin(user) and "System Manager" not in roles and not (roles & {ROLE_SALESPERSON, ROLE_SALES_MANAGER}) and ROLE_WAREHOUSE_MANAGER in roles:
+        base = "`tabSales Order`.`docstatus` = 1 AND `tabSales Order`.`status` IN ('To Deliver and Bill', 'To Deliver')"
+        try:
+            from warehouse_erp.security import assigned_warehouse_territories
+            territories = assigned_warehouse_territories(user)
+        except ImportError:
+            return base
+        if not territories:
+            return "1=0"
+        escaped = ", ".join(frappe.db.escape(t) for t in territories)
+        return (
+            f"({base}) AND ("
+            f"`tabSales Order`.`territory` IN ({escaped}) "
+            f"OR EXISTS (SELECT 1 FROM `tabCustomer` c WHERE c.name = `tabSales Order`.customer AND c.territory IN ({escaped}))"
+            f")"
+        )
     return _sales_document_conditions("Sales Order", user)
 
 
@@ -299,18 +317,6 @@ def retailer_assignment_history_conditions(user=None):
             allowed = ", ".join(frappe.db.escape(t) for t in territories)
             conds.append(f"`tabRetailer Assignment History`.`territory` in ({allowed})")
         return f"({' OR '.join(conds)})"
-    if ROLE_SALESPERSON in roles:
-        conds = [
-            f"`tabRetailer Assignment History`.`new_asm` = {escaped_user}",
-            f"`tabRetailer Assignment History`.`previous_asm` = {escaped_user}",
-            f"`tabRetailer Assignment History`.`new_salesperson` = {escaped_user}",
-            f"`tabRetailer Assignment History`.`previous_salesperson` = {escaped_user}",
-        ]
-        territories = assigned_sales_territories(user)
-        if territories:
-            allowed = ", ".join(frappe.db.escape(t) for t in territories)
-            conds.append(f"`tabRetailer Assignment History`.`territory` in ({allowed})")
-        return f"({' OR '.join(conds)})"
     return "1=0"
 
 
@@ -326,13 +332,7 @@ def retailer_assignment_history_has_permission(doc, user=None, ptype=None, **kwa
             return True
         if doc.get("territory") and doc.get("territory") in assigned_sales_territories(user):
             return True
-    if ROLE_SALESPERSON in roles:
-        if doc.get("new_asm") == current or doc.get("previous_asm") == current:
-            return True
-        if doc.get("new_salesperson") == current or doc.get("previous_salesperson") == current:
-            return True
-        if doc.get("territory") and doc.get("territory") in assigned_sales_territories(user):
-            return True
+    return False
     return False
 
 
@@ -372,6 +372,27 @@ def operational_document_has_permission(doc, user=None, ptype=None, **kwargs):
         customer = doc.get("customer")
         if customer and not has_retailer_access(customer, user):
             return False
+        if (
+            doc.doctype == "Sales Order"
+            and doc.get("docstatus") == 1
+            and ROLE_SALESPERSON in roles
+            and ROLE_SALES_MANAGER not in roles
+            and ptype in {"write", "submit", "cancel", "delete"}
+        ):
+            return False
+    if doc.doctype == "Sales Order" and ROLE_WAREHOUSE_MANAGER in roles and not (roles & {ROLE_SALESPERSON, ROLE_SALES_MANAGER}):
+        if doc.get("docstatus") != 1 or doc.get("status") not in ("To Deliver and Bill", "To Deliver"):
+            return False
+        try:
+            from warehouse_erp.security import assigned_warehouse_territories
+            territories = set(assigned_warehouse_territories(user))
+            so_territory = doc.get("territory") or (
+                frappe.db.get_value("Customer", doc.get("customer"), "territory") if doc.get("customer") else None
+            )
+            if not territories or (so_territory and so_territory not in territories):
+                return False
+        except ImportError:
+            pass
     if doc.doctype in ("Pick List", "Delivery Note") and not is_warehouse_manager(user):
         return False
     return True
@@ -418,3 +439,56 @@ def user_query_conditions(user=None):
     if ROLE_WAREHOUSE_MANAGER in roles and not is_clothing_admin(user):
         return "1=0"
     return ""
+
+
+def strip_customer_fields_for_rsm(doc, method=None):
+    """Strip non-essential ERPNext Customer fields on the server when loaded by an RSM."""
+    user = get_current_user()
+    if not user or user == "Administrator":
+        return
+    roles = get_user_roles(user)
+    if is_clothing_admin(user) or "System Manager" in roles:
+        return
+    if ROLE_SALES_MANAGER not in roles:
+        return
+
+    for table_field in ("accounts", "portal_users", "companies"):
+        if doc.get(table_field):
+            doc.set(table_field, [])
+
+    for scalar_field in (
+        "payment_terms",
+        "default_bank_account",
+        "default_price_list",
+        "tax_id",
+        "gstin",
+        "pan",
+        "is_internal_customer",
+        "represents_company",
+        "loyalty_program",
+        "loyalty_program_tier",
+    ):
+        if doc.get(scalar_field):
+            doc.set(scalar_field, None)
+
+
+def strip_retailer_application_fields_for_asm(doc, method=None):
+    """Strip RSM commercial review fields on the server when Retailer Application is loaded by an ASM."""
+    user = get_current_user()
+    if not user or user == "Administrator":
+        return
+    roles = get_user_roles(user)
+    if is_clothing_admin(user) or "System Manager" in roles or ROLE_SALES_MANAGER in roles:
+        return
+    if ROLE_SALESPERSON not in roles:
+        return
+
+    for fieldname in (
+        "approved_credit_limit",
+        "proposed_credit_limit",
+        "recommended_credit_limit",
+        "commercial_review_notes",
+        "rsm_review_notes",
+    ):
+        if doc.get(fieldname) is not None:
+            doc.set(fieldname, None)

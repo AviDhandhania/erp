@@ -34,7 +34,8 @@
    "label": "Obligation Type",
    "options": "Quarterly Stock Review\nMonthly General Visit\nMonthly Sample & Order\nPayment Collection Follow-up",
    "reqd": 1,
-   "search_index": 1
+   "search_index": 1,
+   "in_standard_filter": 1
   },
   {
    "fieldname": "cycle_id",
@@ -51,7 +52,8 @@
    "label": "Retailer",
    "options": "Customer",
    "reqd": 1,
-   "search_index": 1
+   "search_index": 1,
+   "in_standard_filter": 1
   },
   {
    "fetch_from": "customer.customer_name",
@@ -76,7 +78,8 @@
    "in_list_view": 1,
    "label": "Territory",
    "options": "Territory",
-   "read_only": 1
+   "read_only": 1,
+   "in_standard_filter": 1
   },
   {
    "fieldname": "assigned_asm",
@@ -123,7 +126,8 @@
    "in_list_view": 1,
    "label": "Obligation Status",
    "options": "Open\nSatisfied\nGrace Period\nOverdue / Escalated\nCancelled",
-   "reqd": 1
+   "reqd": 1,
+   "in_standard_filter": 1
   },
   {
    "default": "None",

@@ -15,11 +15,20 @@ class PrinterDeviceModel {
   final bool isConnected;
 
   const PrinterDeviceModel({
-    required this.deviceId,
+    String? deviceId,
+    String? ipAddress,
+    String? macAddress,
+    int? port,
     required this.deviceName,
-    required this.connectionType,
+    String? connectionType,
     this.isConnected = false,
-  });
+  }) : deviceId = deviceId ?? ipAddress ?? macAddress ?? '',
+       connectionType = connectionType ?? (ipAddress != null ? 'network' : 'bluetooth');
+
+  String? get ipAddress => connectionType == 'network' ? deviceId : null;
+  String? get macAddress => connectionType == 'bluetooth' ? deviceId : null;
+  bool get isBluetooth => connectionType.toLowerCase() == 'bluetooth';
+  bool get isNetwork => connectionType.toLowerCase() == 'network';
 
   Map<String, dynamic> toJson() => {
     'device_id': deviceId,
@@ -51,16 +60,23 @@ class DocumentLabelModel {
   final DateTime? printedAt;
 
   const DocumentLabelModel({
-    required this.documentType,
-    required this.documentName,
-    required this.labelType,
+    String? documentType,
+    String? doctype,
+    String? documentName,
+    String? name,
+    this.labelType = 'zpl',
     this.labelFormat = 'html',
-    required this.payloadContent,
+    String? payloadContent,
+    String? payload,
     this.reprintCount = 0,
     this.watermark,
     this.printedBy,
-    this.printedAt,
-  });
+    DateTime? printedAt,
+    DateTime? timestamp,
+  }) : documentType = documentType ?? doctype ?? '',
+       documentName = documentName ?? name ?? '',
+       payloadContent = payloadContent ?? payload ?? '',
+       printedAt = printedAt ?? timestamp;
 
   bool get isReprint => reprintCount > 0;
 

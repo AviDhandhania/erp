@@ -1,8 +1,8 @@
 // Copyright (c) 2026, Clothing ERP Contributors. All rights reserved.
 // Use of this source code is governed by a MIT-style license.
 
-import '../controllers/rsm_supervision_controller.dart';
-import '../models/supervision_model.dart';
+import '../../controllers/rsm_supervision_controller.dart';
+import '../../models/supervision_model.dart';
 
 /// Screen enabling Regional Sales Managers to supervise assigned ASMs, monitor capacity guidance,
 /// and process pending application/order approvals.

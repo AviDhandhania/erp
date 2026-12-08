@@ -214,19 +214,16 @@ def get_sales_operational_dashboard():
     approved_limits_map = {row.parent: flt(row.credit_limit) for row in limits_rows}
     total_approved_limit = sum(approved_limits_map.values())
 
-    dn_rows = frappe.db.sql(
-        f"""
-        SELECT dn.customer,
-               SUM(CASE WHEN dn.is_return = 1 THEN -ABS(dni.amount) ELSE dni.amount END) AS net_delivered
-        FROM `tabDelivery Note Item` dni
-        JOIN `tabDelivery Note` dn ON dn.name = dni.parent
-        WHERE dn.docstatus = 1 AND {cust_cond.replace('customer', 'dn.customer')}
-        GROUP BY dn.customer
-        """,
-        params,
-        as_dict=True,
-    ) if customers is None or customers else []
-    stock_held_map = {row.customer: max(0.0, flt(row.net_delivered)) for row in dn_rows}
+    from erpnext.selling.doctype.customer.customer import get_customer_outstanding
+
+    default_company = frappe.defaults.get_global_default("company") or frappe.db.get_value("Company", {}, "name")
+    stock_held_map = {}
+    if default_company:
+        for r in active_retailers:
+            stock_held_map[r.name] = max(
+                0.0,
+                flt(get_customer_outstanding(r.name, default_company, ignore_outstanding_sales_order=True)),
+            )
 
     so_rows = frappe.db.sql(
         f"""

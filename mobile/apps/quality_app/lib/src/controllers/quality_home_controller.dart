@@ -40,21 +40,20 @@ class QualityHomeController {
 
       if (!boot.hasAuthorizedQualityRole) {
         await sessionLifecycle.wipeSessionAndCache();
-        throw const SecurityException(
-          'Access denied: User does not possess an authorized Clothing Quality role.',
+        throw ClothingApiException(
+          statusCode: 403,
+          errorCode: ClothingErrorCode.unauthorizedRole,
+          message: 'Access denied: User does not possess an authorized Clothing Quality role.',
         );
       }
 
       isOnline = true;
     } on ClothingApiException catch (e) {
       errorMessage = e.message;
-      if (e.isSessionRevoked) {
+      if (e.isSessionRevoked || e.statusCode == 403) {
         await sessionLifecycle.wipeSessionAndCache();
       }
-    } on SecurityException catch (e) {
-      errorMessage = e.message;
-      await sessionLifecycle.wipeSessionAndCache();
-      rethrow;
+      if (e.statusCode == 403) rethrow;
     } catch (e) {
       errorMessage = 'Network connection unavailable. Operating in offline mode.';
       isOnline = false;

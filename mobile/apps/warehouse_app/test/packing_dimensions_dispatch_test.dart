@@ -17,6 +17,7 @@ class MockFulfillmentManagerForPacking extends FulfillmentManager {
   Future<Map<String, dynamic>> createPackingSlip({
     required String deliveryNote,
     required List<PackingModel> packages,
+    bool isOnline = true,
   }) async {
     if (simulateOffline) {
       throw const NetworkException(message: 'Cannot create packing slip offline');
@@ -30,7 +31,10 @@ class MockFulfillmentManagerForPacking extends FulfillmentManager {
   }
 
   @override
-  Future<Map<String, dynamic>> dispatchDeliveryHandoff(DeliveryHandoffModel handoff) async {
+  Future<Map<String, dynamic>> dispatchDeliveryHandoff(
+    DeliveryHandoffModel handoff, {
+    bool isOnline = true,
+  }) async {
     if (simulateOffline) {
       throw const NetworkException(message: 'Dispatch blocked: offline');
     }
@@ -60,7 +64,7 @@ void main() {
     late MockFulfillmentManagerForPacking fulfillmentManager;
 
     setUp(() async {
-      final secureStorage = KeyStoreSecureStorage();
+      final secureStorage = InMemorySecureStorage();
       final encryptedDb = ClothingEncryptedDb(
         dbName: 'test_warehouse_packing.db',
         secureStorage: secureStorage,

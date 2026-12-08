@@ -209,6 +209,7 @@ function sales_erp_scope_retailer_application(frm) {
 	}, 100);
 
 	if (sales_erp_is_asm_only()) {
+		frm.toggle_display("rsm_commercial_section", false);
 		if (frm.is_new() && !frm.doc.territory) {
 			frappe.db.get_value("User Permission", {
 				user: frappe.session.user,
@@ -221,3 +222,36 @@ function sales_erp_scope_retailer_application(frm) {
 		}
 	}
 }
+
+async function sales_erp_lookup_pincode(frm, prefix) {
+	const country = (frm.doc.country || "").trim();
+	const postal_code = (frm.doc[`${prefix}_pincode`] || "").trim();
+	if (!country || !postal_code) return;
+
+	try {
+		const r = await frappe.call({
+			method: "geo_extension.api.lookup_postal_code",
+			args: { country, postal_code },
+		});
+		const data = r && r.message;
+		if (!data || !data.found || !data.fields) return;
+
+		if (data.fields.state && frm.fields_dict[`${prefix}_state`]) {
+			await frm.set_value(`${prefix}_state`, data.fields.state);
+		}
+		if (data.fields.city && frm.fields_dict[`${prefix}_city`]) {
+			await frm.set_value(`${prefix}_city`, data.fields.city);
+		}
+	} catch (e) {
+		// ignore lookup failures
+	}
+}
+
+frappe.ui.form.on("Retailer Application", {
+	billing_pincode(frm) {
+		sales_erp_lookup_pincode(frm, "billing");
+	},
+	shipping_pincode(frm) {
+		sales_erp_lookup_pincode(frm, "shipping");
+	},
+});

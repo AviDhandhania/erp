@@ -83,6 +83,8 @@ def return_quarantine_has_permission(doc, ptype="read", user=None):
     user = get_current_user(user)
     if is_quality_admin(user):
         return True
+    if "Clothing Warehouse Manager" in set(frappe.get_roles(user)):
+        return ptype in ("read", "select")
     if not is_quality_inspector(user):
         return False
     if ptype in ("write", "create"):
@@ -101,9 +103,9 @@ def get_quality_inspection_conditions(user=None):
 
 def get_return_quarantine_conditions(user=None):
     user = get_current_user(user)
-    if not is_quality_inspector(user):
-        return "1=0"
-    return ""
+    if is_quality_inspector(user) or "Clothing Warehouse Manager" in set(frappe.get_roles(user)):
+        return ""
+    return "1=0"
 
 
 def production_quality_cycle_has_permission(doc, ptype="read", user=None):

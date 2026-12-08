@@ -55,7 +55,7 @@ void main() {
 
     setUp(() async {
       mockApi = MockQualityApiServiceForInspections();
-      final secureStorage = KeyStoreSecureStorage();
+      final secureStorage = InMemorySecureStorage();
       final encryptedDb = ClothingEncryptedDb(
         dbName: 'test_quality_inspections.db',
         secureStorage: secureStorage,

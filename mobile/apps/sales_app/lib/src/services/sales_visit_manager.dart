@@ -53,7 +53,7 @@ class SalesVisitManager {
             operationType: 'submit_mobile_visit',
             payload: report.toJson(),
             errorMessage: e.message,
-            serverErrorCode: e.errorCode,
+            serverErrorCode: e.errorCode.code,
             failedAt: DateTime.now(),
           ));
         }

@@ -44,18 +44,43 @@ def ensure_module_app_mapped():
     for key, app in [
         ("sales_erp", "sales_erp"),
         ("Sales ERP", "sales_erp"),
+        ("sales-erp", "sales_erp"),
         ("warehouse_erp", "warehouse_erp"),
         ("Warehouse ERP", "warehouse_erp"),
+        ("warehouse-erp", "warehouse_erp"),
         ("quality_erp", "quality_erp"),
         ("Quality ERP", "quality_erp"),
+        ("quality-erp", "quality_erp"),
     ]:
         module_app[key] = app
     frappe.local.module_app = module_app
 
 
 def apply_runtime_patches():
-    """Patch get_apps and get_workspaces to guarantee strict operational app isolation."""
+    """Patch get_apps, check_app_permission, and get_workspaces to guarantee strict operational app isolation."""
     ensure_module_app_mapped()
+
+    # 1. Patch erpnext.check_app_permission to hide ERPNext from operational users
+    try:
+        import functools
+        import erpnext
+        if not getattr(erpnext, "_isolation_patched", False):
+            orig_check = erpnext.check_app_permission
+
+            @functools.wraps(orig_check)
+            def filtered_check_app_permission(*args, **kwargs):
+                perm = get_user_operational_permitted_apps()
+                if perm is not None:
+                    return False
+                return orig_check(*args, **kwargs)
+
+            filtered_check_app_permission._original = orig_check
+            erpnext.check_app_permission = filtered_check_app_permission
+            erpnext._isolation_patched = True
+    except Exception:
+        pass
+
+    # 2. Patch frappe.apps.get_apps to only return permitted operational apps
     try:
         import functools
         import frappe.apps
@@ -83,6 +108,7 @@ def apply_runtime_patches():
     except Exception:
         pass
 
+    # 3. Patch frappe.desk.desktop.get_workspaces to only return permitted workspaces
     try:
         import functools
         import frappe.desk.desktop
@@ -97,7 +123,7 @@ def apply_runtime_patches():
                     perm_modules = {APP_MODULE_MAP[app] for app in perm if app in APP_MODULE_MAP}
                     res["pages"] = [
                         p for p in res["pages"]
-                        if p.get("app") in perm or p.get("module") in perm_modules
+                        if p.get("app") in perm or p.get("module") in perm_modules or p.get("name") in perm_modules
                     ]
                 return res
 
@@ -121,6 +147,12 @@ def restrict_warehouse_app_visibility(bootinfo):
         bootinfo["module_app"]["sales_erp"] = "sales_erp"
         bootinfo["module_app"]["warehouse_erp"] = "warehouse_erp"
         bootinfo["module_app"]["quality_erp"] = "quality_erp"
+        bootinfo["module_app"]["Sales ERP"] = "sales_erp"
+        bootinfo["module_app"]["Warehouse ERP"] = "warehouse_erp"
+        bootinfo["module_app"]["Quality ERP"] = "quality_erp"
+        bootinfo["module_app"]["sales-erp"] = "sales_erp"
+        bootinfo["module_app"]["warehouse-erp"] = "warehouse_erp"
+        bootinfo["module_app"]["quality-erp"] = "quality_erp"
     user = get_current_user()
     roles = get_user_roles(user)
     wh_roles = {row["role_name"] for row in ALL_ROLES if row["role_name"] != ROLE_BUSINESS_ADMIN}
@@ -150,14 +182,25 @@ def restrict_warehouse_app_visibility(bootinfo):
             bootinfo["module_sidebars"] = {
                 m: v for m, v in bootinfo["module_sidebars"].items() if m == "Warehouse ERP"
             }
+            if "Warehouse ERP" in bootinfo["module_sidebars"]:
+                w_sidebar = bootinfo["module_sidebars"]["Warehouse ERP"]
+                if not w_sidebar.get("workspaces"):
+                    w_sidebar["workspaces"] = ["Warehouse ERP"]
 
         bootinfo["home_shell"] = "Warehouse ERP"
-        bootinfo["home_page"] = "/desk/warehouse-erp"
-        if bootinfo.get("allowed_workspaces"):
-            bootinfo["allowed_workspaces"] = [
-                w for w in bootinfo["allowed_workspaces"]
-                if w.get("module") == "Warehouse ERP" or w.get("app") == "warehouse_erp"
+        bootinfo["home_page"] = "desktop"
+        bootinfo["is_operational_user"] = True
+        bootinfo["operational_home_route"] = "warehouse-erp"
+
+        if bootinfo.get("workspaces") and isinstance(bootinfo["workspaces"], dict):
+            bootinfo["workspaces"]["pages"] = [
+                w for w in bootinfo["workspaces"].get("pages") or []
+                if w.get("module") == "Warehouse ERP" or w.get("app") == "warehouse_erp" or w.get("name") == "Warehouse ERP"
             ]
+            bootinfo["allowed_workspaces"] = bootinfo["workspaces"]["pages"]
+
+        if bootinfo.get("dock") and isinstance(bootinfo["dock"], dict):
+            bootinfo["dock"] = {k: v for k, v in bootinfo["dock"].items() if k == "warehouse_erp"}
     elif not is_admin:
         for app in bootinfo.get("app_data") or []:
             if app.get("app_name") == "warehouse_erp":

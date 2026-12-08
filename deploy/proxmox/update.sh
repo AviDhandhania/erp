@@ -85,10 +85,22 @@ BENCH_USER="$(stat -c '%U' "$BENCH_DIR")"
 msg_info "Found active bench at ${BOLD}${BENCH_DIR}${CL} (owned by ${BENCH_USER})"
 
 # 5. Update upstream applications (frappe, erpnext, insights, india_compliance)
+_OVR_FRAPPE="${FRAPPE_REF:-}"
+_OVR_ERPNEXT="${ERPNEXT_REF:-}"
+_OVR_INSIGHTS="${INSIGHTS_REF:-}"
+_OVR_IC="${INDIA_COMPLIANCE_REF:-}"
+_OVR_HRMS="${HRMS_REF:-}"
+_OVR_GEO="${GEO_EXTENSION_REF:-}"
 if [[ -f "$WORK_DIR/repo/deploy/versions.env" ]]; then
     # shellcheck source=/dev/null
     . "$WORK_DIR/repo/deploy/versions.env"
 fi
+[[ -n "$_OVR_FRAPPE" ]] && FRAPPE_REF="$_OVR_FRAPPE"
+[[ -n "$_OVR_ERPNEXT" ]] && ERPNEXT_REF="$_OVR_ERPNEXT"
+[[ -n "$_OVR_INSIGHTS" ]] && INSIGHTS_REF="$_OVR_INSIGHTS"
+[[ -n "$_OVR_IC" ]] && INDIA_COMPLIANCE_REF="$_OVR_IC"
+[[ -n "$_OVR_HRMS" ]] && HRMS_REF="$_OVR_HRMS"
+[[ -n "$_OVR_GEO" ]] && GEO_EXTENSION_REF="$_OVR_GEO"
 
 update_upstream_app() {
     local app_name="$1"
@@ -101,13 +113,13 @@ update_upstream_app() {
     fi
 
     local current_tag
-    current_tag="$(git -C "$app_dir" describe --tags --exact-match 2>/dev/null || git -C "$app_dir" describe --tags 2>/dev/null || true)"
-    if [[ "$current_tag" == "$target_ref"* ]]; then
+    current_tag="$(git -C "$app_dir" describe --tags --exact-match 2>/dev/null || true)"
+    if [[ -n "$current_tag" && "$current_tag" == "$target_ref" ]]; then
         msg_ok "Upstream app ${BOLD}${app_name}${CL} is already at ${target_ref}."
         return 0
     fi
 
-    msg_info "Checking upstream app ${BOLD}${app_name}${CL} (current: ${current_tag:-unknown}, target: ${BOLD}${target_ref}${CL})..."
+    msg_info "Checking upstream app ${BOLD}${app_name}${CL} (current: ${current_tag:-branch}, target: ${BOLD}${target_ref}${CL})..."
     local remote
     remote="$(git -C "$app_dir" remote 2>/dev/null | head -1 || true)"
     if [[ -z "$remote" ]]; then
@@ -116,44 +128,80 @@ update_upstream_app() {
     fi
 
     msg_info "Fetching and checking out ${BOLD}${target_ref}${CL} for ${BOLD}${app_name}${CL}..."
-    git -C "$app_dir" fetch --depth 1 "$remote" tag "$target_ref" 2>/dev/null || git -C "$app_dir" fetch "$remote" tag "$target_ref" 2>/dev/null || git -C "$app_dir" fetch --tags "$remote"
-    git -C "$app_dir" checkout "$target_ref" 2>/dev/null || git -C "$app_dir" checkout "tags/$target_ref"
+    if git -C "$app_dir" fetch --depth 1 "$remote" "refs/tags/${target_ref}:refs/tags/${target_ref}" 2>/dev/null; then
+        git -C "$app_dir" checkout -f "tags/${target_ref}"
+    else
+        git -C "$app_dir" fetch --depth 1 "$remote" "$target_ref"
+        git -C "$app_dir" checkout -B "$target_ref" FETCH_HEAD
+    fi
     chown -R "${BENCH_USER}:${BENCH_USER}" "$app_dir"
     msg_ok "Upstream app ${BOLD}${app_name}${CL} updated to $(git -C "$app_dir" describe --tags --always 2>/dev/null || echo "$target_ref")."
+}
+
+ensure_upstream_app() {
+    local app_name="$1"
+    local target_ref="$2"
+    local default_remote_url="$3"
+    if [[ ! -d "$BENCH_DIR/apps/$app_name" ]]; then
+        msg_info "Installing missing app ${BOLD}${app_name}${CL} (${target_ref})..."
+        su - "$BENCH_USER" -c "
+            export PATH=\"$BENCH_DIR/.platform/tools/bin:$BENCH_DIR/.platform/node/bin:$BENCH_DIR/.platform/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:\$PATH\"
+            export HOME=\"/home/$BENCH_USER\"
+            cd \"$BENCH_DIR\"
+            bench get-app --branch \"$target_ref\" --skip-assets \"$default_remote_url\"
+            bench --site clothing.local install-app \"$app_name\" || true
+        "
+    else
+        update_upstream_app "$app_name" "$target_ref" "$default_remote_url"
+    fi
 }
 
 update_upstream_app "frappe" "${FRAPPE_REF:-}" "https://github.com/frappe/frappe.git"
 update_upstream_app "erpnext" "${ERPNEXT_REF:-}" "https://github.com/frappe/erpnext.git"
 update_upstream_app "insights" "${INSIGHTS_REF:-}" "https://github.com/frappe/insights.git"
 update_upstream_app "india_compliance" "${INDIA_COMPLIANCE_REF:-}" "https://github.com/resilient-tech/india-compliance.git"
+ensure_upstream_app "hrms" "${HRMS_REF:-version-16}" "https://github.com/frappe/hrms.git"
+ensure_upstream_app "geo_extension" "${GEO_EXTENSION_REF:-main}" "https://github.com/sudopotito/geo_extension.git"
 
 # Sync python editable installs and dependencies
 msg_info "Syncing Python packages in bench environment..."
+EDITABLE_ARGS=""
+for up_app in frappe erpnext insights india_compliance hrms geo_extension; do
+    if [[ -d "$BENCH_DIR/apps/$up_app" ]]; then
+        EDITABLE_ARGS="$EDITABLE_ARGS -e apps/$up_app"
+    fi
+done
 su - "$BENCH_USER" -c "
     export PATH=\"$BENCH_DIR/.platform/tools/bin:$BENCH_DIR/.platform/node/bin:$BENCH_DIR/.platform/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:\$PATH\"
     export HOME=\"/home/$BENCH_USER\"
     cd \"$BENCH_DIR\"
     if command -v uv >/dev/null 2>&1; then
-        uv pip install --python \"$BENCH_DIR/env/bin/python\" -e apps/frappe -e apps/erpnext -e apps/insights -e apps/india_compliance 2>/dev/null || \
-        \"$BENCH_DIR/env/bin/pip\" install -e apps/frappe -e apps/erpnext -e apps/insights -e apps/india_compliance
+        uv pip install --python \"$BENCH_DIR/env/bin/python\" $EDITABLE_ARGS 2>/dev/null || \
+        \"$BENCH_DIR/env/bin/pip\" install $EDITABLE_ARGS
     else
-        \"$BENCH_DIR/env/bin/pip\" install -e apps/frappe -e apps/erpnext -e apps/insights -e apps/india_compliance
+        \"$BENCH_DIR/env/bin/pip\" install $EDITABLE_ARGS
     fi
 "
 
 # Copy files directly into installed apps if they are directories or targets of symlinks
 for app in sales_erp warehouse_erp quality_erp; do
     APP_TARGET="$BENCH_DIR/apps/$app"
+    DEST_DIR=""
     if [[ -L "$APP_TARGET" ]]; then
-        REAL_TARGET="$(readlink -f "$APP_TARGET")"
-        msg_info "Updating symlinked app $app at $REAL_TARGET..."
-        mkdir -p "$REAL_TARGET"
-        cp -a "$WORK_DIR/repo/$app/$app/"* "$REAL_TARGET/"
-        chown -R "${BENCH_USER}:${BENCH_USER}" "$REAL_TARGET"
+        DEST_DIR="$(readlink -f "$APP_TARGET")"
     elif [[ -d "$APP_TARGET" ]]; then
-        msg_info "Updating app directory $app..."
-        cp -a "$WORK_DIR/repo/$app/$app" "$BENCH_DIR/apps/$app/" 2>/dev/null || true
-        chown -R "${BENCH_USER}:${BENCH_USER}" "$APP_TARGET"
+        DEST_DIR="$APP_TARGET"
+    fi
+    if [[ -n "$DEST_DIR" ]]; then
+        mkdir -p "$DEST_DIR"
+        if [[ -f "$DEST_DIR/pyproject.toml" ]]; then
+            msg_info "Updating outer package $app at $DEST_DIR..."
+            cp -a "$WORK_DIR/repo/$app/"* "$DEST_DIR/"
+        else
+            msg_info "Updating app module $app at $DEST_DIR..."
+            cp -a "$WORK_DIR/repo/$app/$app/"* "$DEST_DIR/"
+        fi
+        chown -R "${BENCH_USER}:${BENCH_USER}" "$DEST_DIR"
     fi
 done
 
@@ -177,10 +225,15 @@ if [[ ! -d "$BENCH_DIR/sites/$SITE_NAME" && -d "/home/${BENCH_USER}/shared/$SITE
 fi
 
 su - "$BENCH_USER" -c "
+    set -e
     export PATH=\"$PATH\"
     export HOME=\"/home/$BENCH_USER\"
     cd \"$BENCH_DIR\"
+    if [[ -f apps/erpnext/islands/package.json ]]; then
+        (cd apps/erpnext/islands && yarn install --silent 2>/dev/null || yarn install)
+    fi
     bench --site $SITE_NAME migrate
+    bench build
     bench --site $SITE_NAME clear-cache
 "
 
@@ -191,12 +244,19 @@ systemctl restart nginx 2>/dev/null || true
 
 # 7. Verification health check
 msg_info "Verifying service availability..."
+PING_OK=0
 for ((attempt=0; attempt<30; attempt++)); do
-    if curl -kfsS https://127.0.0.1/api/method/ping >/dev/null 2>&1; then
+    if curl -kfsS https://127.0.0.1/api/method/ping >/dev/null 2>&1 || \
+       curl -fsS http://127.0.0.1/api/method/ping >/dev/null 2>&1; then
+        PING_OK=1
         break
     fi
     sleep 2
 done
+if [[ $PING_OK -ne 1 ]]; then
+    msg_error "Service health check failed after 60s (https://127.0.0.1/api/method/ping did not respond)."
+    exit 1
+fi
 
 LATEST_COMMIT="$(git -C "$WORK_DIR/repo" rev-parse --short HEAD)"
 echo

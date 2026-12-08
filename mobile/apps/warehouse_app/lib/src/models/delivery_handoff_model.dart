@@ -23,22 +23,70 @@ class DeliveryHandoffModel {
   final DateTime? handoffTimestamp;
 
   const DeliveryHandoffModel({
-    this.handoffName,
+    String? handoffName,
+    String? handoffId,
     required this.deliveryNote,
-    required this.transporterName,
-    required this.acceptedByHandler,
+    String? transporterName,
+    String? carrierName,
+    String? acceptedByHandler,
     this.packagesCount = 1,
     this.grossWeight = 0.0,
-    this.vehicleNo,
-    this.lrNo,
+    String? vehicleNo,
+    String? vehicleNumber,
+    String? lrNo,
+    String? lrNumber,
+    bool? isHandlerAccepted,
     this.lrDate,
     this.driverName,
     this.driverPhone,
     this.proofPhotoUrl,
     this.notes,
-    required this.requestId,
+    String? requestId,
     this.handoffTimestamp,
-  });
+  }) : handoffName = handoffName ?? handoffId,
+       transporterName = transporterName ?? carrierName ?? '',
+       acceptedByHandler = acceptedByHandler ?? (isHandlerAccepted == true ? 'Handler' : ''),
+       vehicleNo = vehicleNo ?? vehicleNumber,
+       lrNo = lrNo ?? lrNumber,
+       requestId = requestId ?? handoffId ?? '';
+
+  String get handoffId => handoffName ?? requestId;
+  String get carrierName => transporterName;
+  String? get vehicleNumber => vehicleNo;
+  String? get lrNumber => lrNo;
+  bool get isComplete =>
+      transporterName.isNotEmpty &&
+      acceptedByHandler.isNotEmpty &&
+      ((lrNo != null && lrNo!.isNotEmpty) || (vehicleNo != null && vehicleNo!.isNotEmpty));
+  String? get trackingNumber => lrNo;
+  String? get proofPhotoPath => proofPhotoUrl;
+  bool get isHandlerAccepted => acceptedByHandler.isNotEmpty;
+  bool get isDispatched => handoffName != null && handoffName!.isNotEmpty;
+
+  DeliveryHandoffModel copyWith({
+    String? vehicleNumber,
+    String? lrNumber,
+    String? driverName,
+    String? driverPhone,
+    String? proofPhotoPath,
+    bool? isHandlerAccepted,
+  }) => DeliveryHandoffModel(
+        handoffName: handoffName,
+        deliveryNote: deliveryNote,
+        transporterName: transporterName,
+        acceptedByHandler: isHandlerAccepted != null ? (isHandlerAccepted ? 'Handler' : '') : acceptedByHandler,
+        packagesCount: packagesCount,
+        grossWeight: grossWeight,
+        vehicleNo: vehicleNumber ?? vehicleNo,
+        lrNo: lrNumber ?? lrNo,
+        lrDate: lrDate,
+        driverName: driverName ?? this.driverName,
+        driverPhone: driverPhone ?? this.driverPhone,
+        proofPhotoUrl: proofPhotoPath ?? proofPhotoUrl,
+        notes: notes,
+        requestId: requestId,
+        handoffTimestamp: handoffTimestamp,
+      );
 
   factory DeliveryHandoffModel.fromJson(Map<String, dynamic> json) => DeliveryHandoffModel(
     handoffName: json['name'] as String? ?? json['handoff_id'] as String?,

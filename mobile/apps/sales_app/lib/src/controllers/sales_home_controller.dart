@@ -37,7 +37,7 @@ class SalesHomeController {
         throw ClothingApiException(
           message: 'Access denied: User does not possess an authorized Clothing ERP Sales role.',
           statusCode: 403,
-          errorCode: 'ROLE_REVOKED',
+          errorCode: ClothingErrorCode.unauthorizedRole,
         );
       }
 

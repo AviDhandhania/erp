@@ -98,7 +98,7 @@ class FulfillmentManager {
             documentReference: pickList,
             scannedBarcode: barcode,
             errorMessage: e.message,
-            serverErrorCode: e.errorCode,
+            serverErrorCode: e.errorCode.code,
             failedAt: DateTime.now(),
           ));
         }
@@ -302,8 +302,8 @@ class FulfillmentManager {
         await localCache.recordConflict(WarehouseConflictModel(
           mutationId: scanId,
           operationType: 'scan_barcode',
-          documentReference: scan['pick_list'] as String?,
-          scannedBarcode: scan['barcode'] as String?,
+          documentReference: scan['pick_list'] as String? ?? '',
+          scannedBarcode: scan['barcode'] as String? ?? '',
           errorMessage: e.toString(),
           serverErrorCode: 'RECONCILIATION_FAILED',
           failedAt: DateTime.now(),
@@ -313,4 +313,43 @@ class FulfillmentManager {
 
     return {'reconciled': reconciled, 'conflicts': conflicts};
   }
+
+  Future<PackingModel> packCarton({
+    String? deliveryNote,
+    List<PackingModel>? packages,
+    PackingModel? package,
+    bool isOnline = true,
+    String? requestId,
+  }) async {
+    await apiService.packCarton(
+      deliveryNote: deliveryNote ?? package?.deliveryNote ?? '',
+      packages: packages ?? (package != null ? [package] : []),
+      requestId: requestId ?? 'req-${DateTime.now().microsecondsSinceEpoch}',
+    );
+    return package ?? PackingModel(deliveryNote: deliveryNote ?? '', packageBarcode: 'PKG-1', items: const []);
+  }
+
+  Future<DeliveryHandoffModel> recordHandoff({
+    required DeliveryHandoffModel handoff,
+    bool isOnline = true,
+    String? requestId,
+  }) async {
+    await dispatchDeliveryHandoff(handoff, isOnline: isOnline);
+    return handoff;
+  }
+
+  Future<Map<String, dynamic>> dispatchDelivery({
+    required String deliveryNote,
+    String? transporterName,
+    String? vehicleNo,
+    String? lrNo,
+    DateTime? lrDate,
+    bool isOnline = true,
+    String? requestId,
+  }) => apiService.dispatchDelivery(
+        deliveryNote: deliveryNote,
+        transporterName: transporterName ?? '',
+        vehicleNo: vehicleNo,
+        lrNo: lrNo,
+      );
 }

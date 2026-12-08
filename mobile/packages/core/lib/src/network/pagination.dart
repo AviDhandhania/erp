@@ -11,11 +11,15 @@ class PaginatedResponse<T> {
 
   const PaginatedResponse({
     required this.items,
-    required this.limit,
-    required this.start,
+    int? limit,
+    int? start,
     required this.hasMore,
-    required this.totalCount,
-  });
+    int? totalCount,
+    int? page,
+    int? pageSize,
+  })  : limit = limit ?? pageSize ?? 20,
+        start = start ?? (((page ?? 1) - 1) * (limit ?? pageSize ?? 20)),
+        totalCount = totalCount ?? 0;
 
   factory PaginatedResponse.fromJson(
     Map<String, dynamic> json,

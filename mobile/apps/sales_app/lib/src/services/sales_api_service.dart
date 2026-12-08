@@ -28,10 +28,10 @@ class SalesApiService {
   // -------------------------------------------------------------------------
 
   Future<Map<String, dynamic>> getMobileBoot() async {
-    final response = await apiClient.get<Map<String, dynamic>>(
+    final response = await apiClient.get(
       '/api/method/sales_erp.mobile_api.get_mobile_boot',
     );
-    return response.data;
+    return response;
   }
 
   // -------------------------------------------------------------------------
@@ -39,10 +39,10 @@ class SalesApiService {
   // -------------------------------------------------------------------------
 
   Future<SalesDashboardModel> getOperationalDashboard() async {
-    final response = await apiClient.get<Map<String, dynamic>>(
+    final response = await apiClient.get(
       '/api/method/sales_erp.mobile_api.get_mobile_dashboard',
     );
-    return SalesDashboardModel.fromJson(response.data);
+    return SalesDashboardModel.fromJson(response);
   }
 
   // -------------------------------------------------------------------------
@@ -62,12 +62,12 @@ class SalesApiService {
       if (group != null && group.isNotEmpty) 'group': group,
     };
 
-    final response = await apiClient.get<Map<String, dynamic>>(
+    final response = await apiClient.get(
       '/api/method/sales_erp.mobile_api.get_mobile_retailers',
       queryParams: queryParams,
     );
 
-    final rawList = response.data['retailers'] as List<dynamic>? ?? [];
+    final rawList = response['retailers'] as List<dynamic>? ?? [];
     final items = rawList
         .whereType<Map<String, dynamic>>()
         .map((r) => RetailerModel.fromJson(r))
@@ -75,18 +75,18 @@ class SalesApiService {
 
     return PaginatedResponse<RetailerModel>(
       items: items,
-      page: response.data['page'] as int? ?? page,
-      pageSize: response.data['page_size'] as int? ?? pageSize,
-      hasMore: response.data['has_more'] as bool? ?? false,
+      page: response['page'] as int? ?? page,
+      pageSize: response['page_size'] as int? ?? pageSize,
+      hasMore: response['has_more'] as bool? ?? false,
     );
   }
 
   Future<Map<String, dynamic>> getRetailerExposure(String customer) async {
-    final response = await apiClient.get<Map<String, dynamic>>(
+    final response = await apiClient.get(
       '/api/method/sales_erp.ordering.get_retailer_stock_exposure',
       queryParams: {'customer': customer},
     );
-    return response.data;
+    return response;
   }
 
   // -------------------------------------------------------------------------
@@ -108,18 +108,18 @@ class SalesApiService {
       if (collection != null && collection.isNotEmpty) 'collection': collection,
     };
 
-    final response = await apiClient.get<Map<String, dynamic>>(
+    final response = await apiClient.get(
       '/api/method/sales_erp.mobile_api.get_mobile_catalogue',
       queryParams: queryParams,
     );
 
-    final rawTemplates = response.data['templates'] as List<dynamic>? ?? [];
+    final rawTemplates = response['templates'] as List<dynamic>? ?? [];
     final items = rawTemplates
         .whereType<Map<String, dynamic>>()
         .map((t) => CatalogueTemplateModel.fromJson(t, isStale: false))
         .toList();
 
-    final pagination = response.data['pagination'] as Map<String, dynamic>? ?? {};
+    final pagination = response['pagination'] as Map<String, dynamic>? ?? {};
 
     return PaginatedResponse<CatalogueTemplateModel>(
       items: items,
@@ -133,14 +133,14 @@ class SalesApiService {
     String barcode, {
     String operation = 'catalogue_lookup',
   }) async {
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final response = await apiClient.post(
       '/api/method/warehouse_erp.barcodes.resolve_scan',
       body: {
         'barcode': barcode,
         'operation': operation,
       },
     );
-    return response.data;
+    return response;
   }
 
   // -------------------------------------------------------------------------
@@ -154,7 +154,7 @@ class SalesApiService {
     required List<Map<String, dynamic>> items,
     String? company,
   }) async {
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final response = await apiClient.post(
       '/api/method/sales_erp.pricing.preprice_sales_order',
       body: {
         'customer': customer,
@@ -162,7 +162,7 @@ class SalesApiService {
         if (company != null) 'company': company,
       },
     );
-    return response.data;
+    return response;
   }
 
   Future<SalesOrderModel> createOrder({
@@ -172,7 +172,7 @@ class SalesApiService {
     DateTime? deliveryDate,
     String? company,
   }) async {
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final response = await apiClient.post(
       '/api/method/sales_erp.mobile_api.create_mobile_order',
       idempotencyKey: requestId,
       body: {
@@ -183,7 +183,7 @@ class SalesApiService {
         if (company != null) 'company': company,
       },
     );
-    return SalesOrderModel.fromJson(response.data);
+    return SalesOrderModel.fromJson(response);
   }
 
   Future<PaginatedResponse<SalesOrderModel>> getOrders({
@@ -199,18 +199,18 @@ class SalesApiService {
       if (search != null && search.isNotEmpty) 'search': search,
     };
 
-    final response = await apiClient.get<Map<String, dynamic>>(
+    final response = await apiClient.get(
       '/api/method/sales_erp.ordering.get_clothing_orders',
       queryParams: queryParams,
     );
 
-    final rawOrders = response.data['orders'] as List<dynamic>? ?? [];
+    final rawOrders = response['orders'] as List<dynamic>? ?? [];
     final items = rawOrders
         .whereType<Map<String, dynamic>>()
         .map((o) => SalesOrderModel.fromJson(o))
         .toList();
 
-    final pagination = response.data['pagination'] as Map<String, dynamic>? ?? {};
+    final pagination = response['pagination'] as Map<String, dynamic>? ?? {};
 
     return PaginatedResponse<SalesOrderModel>(
       items: items,
@@ -221,22 +221,22 @@ class SalesApiService {
   }
 
   Future<SalesOrderModel> submitOrder(String orderName) async {
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final response = await apiClient.post(
       '/api/method/sales_erp.ordering.submit_clothing_order',
       body: {'name': orderName},
     );
-    return SalesOrderModel.fromJson(response.data);
+    return SalesOrderModel.fromJson(response);
   }
 
   Future<SalesOrderModel> rejectOrder(String orderName, String reason) async {
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final response = await apiClient.post(
       '/api/method/sales_erp.ordering.reject_clothing_order',
       body: {
         'name': orderName,
         'reason': reason,
       },
     );
-    return SalesOrderModel.fromJson(response.data);
+    return SalesOrderModel.fromJson(response);
   }
 
   Future<SalesOrderModel> resubmitOrder(
@@ -245,7 +245,7 @@ class SalesApiService {
     DateTime? deliveryDate,
     String? notes,
   }) async {
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final response = await apiClient.post(
       '/api/method/sales_erp.ordering.resubmit_clothing_order',
       body: {
         'name': orderName,
@@ -254,15 +254,15 @@ class SalesApiService {
         if (notes != null) 'notes': notes,
       },
     );
-    return SalesOrderModel.fromJson(response.data);
+    return SalesOrderModel.fromJson(response);
   }
 
   Future<SalesOrderModel> cancelOrder(String orderName) async {
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final response = await apiClient.post(
       '/api/method/sales_erp.ordering.cancel_clothing_order',
       body: {'name': orderName},
     );
-    return SalesOrderModel.fromJson(response.data);
+    return SalesOrderModel.fromJson(response);
   }
 
   // -------------------------------------------------------------------------
@@ -284,18 +284,18 @@ class SalesApiService {
       if (territory != null) 'territory': territory,
     };
 
-    final response = await apiClient.get<Map<String, dynamic>>(
+    final response = await apiClient.get(
       '/api/method/sales_erp.cadence.get_asm_cadence_directory',
       queryParams: queryParams,
     );
 
-    final rawList = response.data['obligations'] as List<dynamic>? ?? [];
+    final rawList = response['obligations'] as List<dynamic>? ?? [];
     final items = rawList
         .whereType<Map<String, dynamic>>()
         .map((o) => VisitObligationModel.fromJson(o))
         .toList();
 
-    final pagination = response.data['pagination'] as Map<String, dynamic>? ?? {};
+    final pagination = response['pagination'] as Map<String, dynamic>? ?? {};
 
     return PaginatedResponse<VisitObligationModel>(
       items: items,
@@ -309,7 +309,7 @@ class SalesApiService {
     RetailerVisitReportModel report, {
     String? requestId,
   }) async {
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final response = await apiClient.post(
       '/api/method/sales_erp.mobile_api.submit_mobile_visit',
       idempotencyKey: requestId,
       body: {
@@ -325,7 +325,7 @@ class SalesApiService {
         if (requestId != null) 'request_id': requestId,
       },
     );
-    return response.data;
+    return response;
   }
 
   // -------------------------------------------------------------------------
@@ -338,7 +338,7 @@ class SalesApiService {
     int pageSize = 50,
   }) async {
     final start = (page - 1) * pageSize;
-    final response = await apiClient.get<Map<String, dynamic>>(
+    final response = await apiClient.get(
       '/api/method/sales_erp.sales_erp.doctype.retailer_application.retailer_application.get_retailer_application_queue',
       queryParams: {
         'queue_type': queueType,
@@ -347,7 +347,7 @@ class SalesApiService {
       },
     );
 
-    final rawList = response.data['applications'] as List<dynamic>? ?? [];
+    final rawList = response['applications'] as List<dynamic>? ?? [];
     final items = rawList
         .whereType<Map<String, dynamic>>()
         .map((a) => RetailerApplicationModel.fromJson(a))
@@ -365,68 +365,68 @@ class SalesApiService {
     RetailerApplicationModel application, {
     String? requestId,
   }) async {
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final response = await apiClient.post(
       '/api/method/sales_erp.sales_erp.doctype.retailer_application.retailer_application.submit_application',
       idempotencyKey: requestId,
       body: application.toJson(),
     );
-    return RetailerApplicationModel.fromJson(response.data);
+    return RetailerApplicationModel.fromJson(response);
   }
 
   Future<Map<String, dynamic>> requestMoreInfoApplication(
     String name,
     String comments,
   ) async {
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final response = await apiClient.post(
       '/api/method/sales_erp.sales_erp.doctype.retailer_application.retailer_application.request_more_info',
       body: {
         'name': name,
         'comments': comments,
       },
     );
-    return response.data;
+    return response;
   }
 
   Future<Map<String, dynamic>> resubmitApplication(
     String name, {
     String? notes,
   }) async {
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final response = await apiClient.post(
       '/api/method/sales_erp.sales_erp.doctype.retailer_application.retailer_application.resubmit',
       body: {
         'name': name,
         if (notes != null) 'notes': notes,
       },
     );
-    return response.data;
+    return response;
   }
 
   Future<Map<String, dynamic>> approveApplication(
     String name, {
     double? initialCreditLimit,
   }) async {
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final response = await apiClient.post(
       '/api/method/sales_erp.sales_erp.doctype.retailer_application.retailer_application.approve',
       body: {
         'name': name,
         if (initialCreditLimit != null) 'initial_credit_limit': initialCreditLimit,
       },
     );
-    return response.data;
+    return response;
   }
 
   Future<Map<String, dynamic>> rejectApplication(
     String name,
     String reason,
   ) async {
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final response = await apiClient.post(
       '/api/method/sales_erp.sales_erp.doctype.retailer_application.retailer_application.reject',
       body: {
         'name': name,
         'reason': reason,
       },
     );
-    return response.data;
+    return response;
   }
 
   Future<Map<String, dynamic>> updateCommercialFields(
@@ -434,11 +434,11 @@ class SalesApiService {
     Map<String, dynamic> updates,
   ) async {
     final body = <String, dynamic>{'name': name, ...updates};
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final response = await apiClient.post(
       '/api/method/sales_erp.sales_erp.doctype.retailer_application.retailer_application.update_commercial_fields',
       body: body,
     );
-    return response.data;
+    return response;
   }
 
   // -------------------------------------------------------------------------
@@ -458,18 +458,18 @@ class SalesApiService {
       if (targetDate != null) 'target_date': targetDate,
     };
 
-    final response = await apiClient.get<Map<String, dynamic>>(
+    final response = await apiClient.get(
       '/api/method/sales_erp.cadence.get_collection_obligations',
       queryParams: queryParams,
     );
 
-    final rawList = response.data['collections'] as List<dynamic>? ?? [];
+    final rawList = response['collections'] as List<dynamic>? ?? [];
     final items = rawList
         .whereType<Map<String, dynamic>>()
         .map((c) => CollectionInvoiceModel.fromJson(c))
         .toList();
 
-    final pagination = response.data['pagination'] as Map<String, dynamic>? ?? {};
+    final pagination = response['pagination'] as Map<String, dynamic>? ?? {};
 
     return PaginatedResponse<CollectionInvoiceModel>(
       items: items,
@@ -482,11 +482,11 @@ class SalesApiService {
   Future<Map<String, dynamic>> recordCollectionFollowUp(
     CollectionFollowUpOutcome outcome,
   ) async {
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final response = await apiClient.post(
       '/api/method/sales_erp.cadence.record_collection_follow_up',
       body: outcome.toJson(),
     );
-    return response.data;
+    return response;
   }
 
   // -------------------------------------------------------------------------
@@ -506,18 +506,18 @@ class SalesApiService {
       if (search != null && search.isNotEmpty) 'search': search,
     };
 
-    final response = await apiClient.get<Map<String, dynamic>>(
+    final response = await apiClient.get(
       '/api/method/sales_erp.delivery_follow_up.get_delivery_follow_up_obligations',
       queryParams: queryParams,
     );
 
-    final rawList = response.data['obligations'] as List<dynamic>? ?? [];
+    final rawList = response['obligations'] as List<dynamic>? ?? [];
     final items = rawList
         .whereType<Map<String, dynamic>>()
         .map((d) => DeliveryFollowUpModel.fromJson(d))
         .toList();
 
-    final pagination = response.data['pagination'] as Map<String, dynamic>? ?? {};
+    final pagination = response['pagination'] as Map<String, dynamic>? ?? {};
 
     return PaginatedResponse<DeliveryFollowUpModel>(
       items: items,
@@ -534,7 +534,7 @@ class SalesApiService {
     String? contactDatetime,
     String? issueNotes,
   }) async {
-    final response = await apiClient.post<Map<String, dynamic>>(
+    final response = await apiClient.post(
       '/api/method/sales_erp.delivery_follow_up.record_delivery_follow_up',
       body: {
         'obligation': obligation,
@@ -544,7 +544,7 @@ class SalesApiService {
         if (issueNotes != null) 'issue_notes': issueNotes,
       },
     );
-    return response.data;
+    return response;
   }
 
   // -------------------------------------------------------------------------
@@ -552,9 +552,9 @@ class SalesApiService {
   // -------------------------------------------------------------------------
 
   Future<RsmSupervisionOverviewModel> getRsmSupervisionOverview() async {
-    final response = await apiClient.get<Map<String, dynamic>>(
+    final response = await apiClient.get(
       '/api/method/sales_erp.supervision.get_rsm_supervision_overview',
     );
-    return RsmSupervisionOverviewModel.fromJson(response.data);
+    return RsmSupervisionOverviewModel.fromJson(response);
   }
 }

@@ -32,13 +32,16 @@ class RefurbishmentModel {
   final String? targetSaleableWarehouse;
 
   const RefurbishmentModel({
-    required this.quarantineName,
+    String? quarantineName,
+    String? taskId,
     required this.itemCode,
     this.itemName,
     required this.quantity,
-    required this.currentWarehouse,
+    String? currentWarehouse,
+    String? quarantineWarehouse,
     required this.status,
-    this.operation,
+    String? operation,
+    String? operationType,
     this.assignee,
     this.estimatedCost = 0.0,
     this.actualCost,
@@ -46,12 +49,46 @@ class RefurbishmentModel {
     this.photoBefore,
     this.photoAfter,
     this.reinspectionStatus = 'Pending',
-    this.targetSaleableWarehouse,
-  });
+    String? targetSaleableWarehouse,
+    String? saleableWarehouse,
+    String? defectDescription,
+  }) : quarantineName = quarantineName ?? taskId ?? '',
+       operation = operation ?? operationType,
+       currentWarehouse = currentWarehouse ?? quarantineWarehouse ?? '',
+       targetSaleableWarehouse = targetSaleableWarehouse ?? saleableWarehouse;
+
+  String? get saleableWarehouse => targetSaleableWarehouse;
+  String get taskId => quarantineName;
+  String? get defectDescription => null;
+  String? get operationType => operation;
+  String? get assignedTo => assignee;
+  String? get notes => null;
 
   /// Crucial Quality Gate:
   /// Moving to saleable inventory strictly requires reinspection to have Passed.
   bool get canRestock => reinspectionStatus == 'Passed' && status != 'Restocked';
+
+  RefurbishmentModel copyWith({
+    String? status,
+    String? reinspectionStatus,
+    String? notes,
+  }) => RefurbishmentModel(
+        quarantineName: quarantineName,
+        itemCode: itemCode,
+        itemName: itemName,
+        quantity: quantity,
+        currentWarehouse: currentWarehouse,
+        status: status ?? this.status,
+        operation: operation,
+        assignee: assignee,
+        estimatedCost: estimatedCost,
+        actualCost: actualCost,
+        consumedMaterial: consumedMaterial,
+        photoBefore: photoBefore,
+        photoAfter: photoAfter,
+        reinspectionStatus: reinspectionStatus ?? this.reinspectionStatus,
+        targetSaleableWarehouse: targetSaleableWarehouse,
+      );
   bool get isRestocked => status == 'Restocked';
 
   factory RefurbishmentModel.fromJson(Map<String, dynamic> json) => RefurbishmentModel(
