@@ -215,6 +215,18 @@ if [[ -d "$RELEASE_SOURCE" ]]; then
     chown -R "${BENCH_USER}:${BENCH_USER}" "$RELEASE_SOURCE"
 fi
 
+# Ensure custom apps are registered in sites/apps.txt (with proper newlines)
+APPS_TXT="$BENCH_DIR/sites/apps.txt"
+if [[ -f "$APPS_TXT" ]]; then
+    for app in sales_erp warehouse_erp quality_erp; do
+        if [[ -e "$BENCH_DIR/apps/$app" ]] && ! grep -qx "$app" "$APPS_TXT"; then
+            [[ -s "$APPS_TXT" && -n "$(tail -c 1 "$APPS_TXT")" ]] && echo "" >> "$APPS_TXT"
+            echo "$app" >> "$APPS_TXT"
+        fi
+    done
+    chown "${BENCH_USER}:${BENCH_USER}" "$APPS_TXT"
+fi
+
 # 5. Run bench migrate and clear-cache
 msg_info "Running bench database migration and cache reset..."
 export PATH="$BENCH_DIR/.platform/tools/bin:$BENCH_DIR/.platform/node/bin:$BENCH_DIR/.platform/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
