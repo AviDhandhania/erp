@@ -260,7 +260,7 @@ su - "$BENCH_USER" -c "
         bench --site $SITE_NAME list-apps | grep -qx gst_intelligence || bench --site $SITE_NAME install-app gst_intelligence || true
     fi
     bench --site $SITE_NAME migrate
-    bench build
+    bench build || echo \"[WARN] bench build exited non-zero (continuing to clear-cache)\"
     bench --site $SITE_NAME clear-cache
 "
 
