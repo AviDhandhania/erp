@@ -56,6 +56,7 @@ mkdir -p /opt/clothing-erp-source
 cp -a "$WORK_DIR/repo/sales_erp" /opt/clothing-erp-source/
 cp -a "$WORK_DIR/repo/warehouse_erp" /opt/clothing-erp-source/
 cp -a "$WORK_DIR/repo/quality_erp" /opt/clothing-erp-source/
+[[ -d "$WORK_DIR/repo/gst_intelligence" ]] && cp -a "$WORK_DIR/repo/gst_intelligence" /opt/clothing-erp-source/
 cp -a "$WORK_DIR/repo/deploy" /opt/clothing-erp-source/
 cp -a "$WORK_DIR/repo/pyproject.toml" /opt/clothing-erp-source/
 cp -a "$WORK_DIR/repo/VERSION" /opt/clothing-erp-source/
@@ -212,13 +213,24 @@ if [[ -d "$RELEASE_SOURCE" ]]; then
     cp -a "$WORK_DIR/repo/sales_erp" "$RELEASE_SOURCE/"
     cp -a "$WORK_DIR/repo/warehouse_erp" "$RELEASE_SOURCE/"
     cp -a "$WORK_DIR/repo/quality_erp" "$RELEASE_SOURCE/"
+    [[ -d "$WORK_DIR/repo/gst_intelligence" ]] && cp -a "$WORK_DIR/repo/gst_intelligence" "$RELEASE_SOURCE/"
     chown -R "${BENCH_USER}:${BENCH_USER}" "$RELEASE_SOURCE"
+fi
+
+# Ensure gst_intelligence is linked and installed in bench if present in repo
+if [[ -d "$WORK_DIR/repo/gst_intelligence" && ! -e "$BENCH_DIR/apps/gst_intelligence" ]]; then
+    TARGET_SRC="/opt/clothing-erp-source/gst_intelligence"
+    [[ -d "$RELEASE_SOURCE/gst_intelligence" ]] && TARGET_SRC="$RELEASE_SOURCE/gst_intelligence"
+    ln -sfn "$TARGET_SRC/gst_intelligence" "$BENCH_DIR/apps/gst_intelligence"
+    ln -sfn "$TARGET_SRC/gst_intelligence/public" "$BENCH_DIR/sites/assets/gst_intelligence"
+    SITE_PKG="$("$BENCH_DIR/env/bin/python" -c "import site; print(site.getsitepackages()[0])")"
+    echo "$TARGET_SRC" > "$SITE_PKG/gst_intelligence.pth"
 fi
 
 # Ensure custom apps are registered in sites/apps.txt (with proper newlines)
 APPS_TXT="$BENCH_DIR/sites/apps.txt"
 if [[ -f "$APPS_TXT" ]]; then
-    for app in sales_erp warehouse_erp quality_erp; do
+    for app in sales_erp warehouse_erp quality_erp gst_intelligence; do
         if [[ -e "$BENCH_DIR/apps/$app" ]] && ! grep -qx "$app" "$APPS_TXT"; then
             [[ -s "$APPS_TXT" && -n "$(tail -c 1 "$APPS_TXT")" ]] && echo "" >> "$APPS_TXT"
             echo "$app" >> "$APPS_TXT"
@@ -243,6 +255,9 @@ su - "$BENCH_USER" -c "
     cd \"$BENCH_DIR\"
     if [[ -f apps/erpnext/islands/package.json ]]; then
         (cd apps/erpnext/islands && yarn install --silent 2>/dev/null || yarn install)
+    fi
+    if [[ -e apps/gst_intelligence ]]; then
+        bench --site $SITE_NAME list-apps | grep -qx gst_intelligence || bench --site $SITE_NAME install-app gst_intelligence || true
     fi
     bench --site $SITE_NAME migrate
     bench build

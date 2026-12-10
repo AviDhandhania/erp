@@ -1,0 +1,214 @@
+{
+ "actions": [],
+ "autoname": "format:GST-SCR-{YYYY}-{#####}",
+ "creation": "2026-12-09 09:50:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "gstin",
+  "assessment_window_months",
+  "calculated_on",
+  "column_break_1",
+  "total_score",
+  "compliance_grade",
+  "insufficient_history",
+  "periods_evaluated",
+  "scores_section",
+  "gstr1_score",
+  "gstr3b_score",
+  "on_time_filing_pct",
+  "filing_consistency_pct",
+  "column_break_2",
+  "expected_returns",
+  "returns_filed",
+  "returns_on_time",
+  "returns_late",
+  "missing_returns",
+  "unavailable_periods",
+  "avg_delay_days",
+  "max_delay_days",
+  "audit_section",
+  "explanation",
+  "breakdown_json"
+ ],
+ "fields": [
+  {
+   "fieldname": "gstin",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "GSTIN",
+   "options": "GST Business Profile",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "default": "12",
+   "fieldname": "assessment_window_months",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Window (Months)",
+   "reqd": 1
+  },
+  {
+   "fieldname": "calculated_on",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Calculated On"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "total_score",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Compliance Score",
+   "precision": "2"
+  },
+  {
+   "fieldname": "compliance_grade",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Compliance Grade"
+  },
+  {
+   "default": "0",
+   "fieldname": "insufficient_history",
+   "fieldtype": "Check",
+   "label": "Insufficient History"
+  },
+  {
+   "default": "0",
+   "fieldname": "periods_evaluated",
+   "fieldtype": "Int",
+   "label": "Periods Evaluated"
+  },
+  {
+   "fieldname": "scores_section",
+   "fieldtype": "Section Break",
+   "label": "Metrics Breakdown"
+  },
+  {
+   "fieldname": "gstr1_score",
+   "fieldtype": "Float",
+   "label": "GSTR-1 Score",
+   "precision": "2"
+  },
+  {
+   "fieldname": "gstr3b_score",
+   "fieldtype": "Float",
+   "label": "GSTR-3B Score",
+   "precision": "2"
+  },
+  {
+   "fieldname": "on_time_filing_pct",
+   "fieldtype": "Percent",
+   "label": "On-Time Filing %"
+  },
+  {
+   "fieldname": "filing_consistency_pct",
+   "fieldtype": "Percent",
+   "label": "Filing Consistency %"
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "expected_returns",
+   "fieldtype": "Int",
+   "label": "Expected Returns"
+  },
+  {
+   "fieldname": "returns_filed",
+   "fieldtype": "Int",
+   "label": "Returns Filed"
+  },
+  {
+   "fieldname": "returns_on_time",
+   "fieldtype": "Int",
+   "label": "Returns Filed On Time"
+  },
+  {
+   "fieldname": "returns_late",
+   "fieldtype": "Int",
+   "label": "Returns Filed Late"
+  },
+  {
+   "fieldname": "missing_returns",
+   "fieldtype": "Int",
+   "label": "Missing Returns"
+  },
+  {
+   "fieldname": "unavailable_periods",
+   "fieldtype": "Int",
+   "label": "Unavailable Periods"
+  },
+  {
+   "fieldname": "avg_delay_days",
+   "fieldtype": "Float",
+   "label": "Average Delay (Days)",
+   "precision": "2"
+  },
+  {
+   "fieldname": "max_delay_days",
+   "fieldtype": "Int",
+   "label": "Max Delay (Days)"
+  },
+  {
+   "fieldname": "audit_section",
+   "fieldtype": "Section Break",
+   "label": "Audit Explanation"
+  },
+  {
+   "fieldname": "explanation",
+   "fieldtype": "Small Text",
+   "label": "Score Explanation"
+  },
+  {
+   "fieldname": "breakdown_json",
+   "fieldtype": "Code",
+   "label": "Score Breakdown JSON",
+   "options": "JSON"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-09 09:50:00.000000",
+ "modified_by": "Administrator",
+ "module": "GST Intelligence",
+ "name": "GST Compliance Score",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Clothing Business Administrator",
+   "write": 1
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Purchase User"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Sales User"
+  }
+ ],
+ "sort_field": "calculated_on",
+ "sort_order": "DESC",
+ "states": []
+}

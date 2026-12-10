@@ -1,0 +1,15 @@
+[build-system]
+requires = ["flit_core >=3.4,<4"]
+build-backend = "flit_core.buildapi"
+
+[project]
+name = "gst_intelligence"
+authors = [
+    {name = "Clothing ERP Contributors", email = "team@clothing-erp.invalid"}
+]
+description = "GSTIN intelligence, verification, return filing history, and supplier/customer compliance ranking"
+requires-python = ">=3.10"
+readme = "README.md"
+dynamic = ["version"]
+
+[tool.bench.dev-dependencies]

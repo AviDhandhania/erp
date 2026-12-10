@@ -1,0 +1,107 @@
+{
+ "actions": [],
+ "autoname": "format:GST-IMP-{YYYY}-{#####}",
+ "creation": "2026-12-09 09:50:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "gstin",
+  "import_format",
+  "status",
+  "column_break_1",
+  "records_imported",
+  "records_skipped",
+  "imported_by",
+  "imported_on",
+  "notes"
+ ],
+ "fields": [
+  {
+   "fieldname": "gstin",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "GSTIN",
+   "options": "GST Business Profile",
+   "reqd": 1
+  },
+  {
+   "default": "CSV",
+   "fieldname": "import_format",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Format",
+   "options": "CSV\nJSON",
+   "reqd": 1
+  },
+  {
+   "default": "Success",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "options": "Success\nPartial\nFailed",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "records_imported",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Records Imported"
+  },
+  {
+   "default": "0",
+   "fieldname": "records_skipped",
+   "fieldtype": "Int",
+   "label": "Records Skipped"
+  },
+  {
+   "fieldname": "imported_by",
+   "fieldtype": "Link",
+   "label": "Imported By",
+   "options": "User"
+  },
+  {
+   "fieldname": "imported_on",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Imported On"
+  },
+  {
+   "fieldname": "notes",
+   "fieldtype": "Small Text",
+   "label": "Notes"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-09 09:50:00.000000",
+ "modified_by": "Administrator",
+ "module": "GST Intelligence",
+ "name": "GST Data Import Log",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Clothing Business Administrator",
+   "write": 1
+  }
+ ],
+ "sort_field": "imported_on",
+ "sort_order": "DESC",
+ "states": []
+}

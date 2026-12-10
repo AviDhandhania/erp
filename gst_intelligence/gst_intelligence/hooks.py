@@ -1,0 +1,34 @@
+"""Frappe app hooks for gst_intelligence."""
+
+app_name = "gst_intelligence"
+app_title = "GST Intelligence"
+app_publisher = "Clothing ERP Contributors"
+app_description = "GSTIN intelligence, verification, return filing history, and compliance ranking"
+app_email = "team@clothing-erp.invalid"
+app_license = "mit"
+app_home = "/desk/gst-intelligence"
+
+required_apps = ["erpnext"]
+
+after_install = "gst_intelligence.install.after_install"
+after_migrate = "gst_intelligence.install.after_migrate"
+
+doctype_js = {
+	"Supplier": "public/js/gst_party.js",
+	"Customer": "public/js/gst_party.js",
+}
+
+doc_events = {
+	"Supplier": {
+		"validate": "gst_intelligence.api.on_party_validate",
+	},
+	"Customer": {
+		"validate": "gst_intelligence.api.on_party_validate",
+	},
+}
+
+scheduler_events = {
+	"daily": [
+		"gst_intelligence.tasks.refresh_stale_profiles_and_scores",
+	],
+}

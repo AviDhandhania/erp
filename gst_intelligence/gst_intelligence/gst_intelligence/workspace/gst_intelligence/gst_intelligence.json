@@ -1,0 +1,115 @@
+{
+ "app": "gst_intelligence",
+ "charts": [],
+ "content": "[{\"id\": \"gstcard001\", \"type\": \"card\", \"data\": {\"card_name\": \"GST Intelligence\", \"col\": 6}}, {\"id\": \"gstcard002\", \"type\": \"card\", \"data\": {\"card_name\": \"Administration\", \"col\": 6}}]",
+ "creation": "2026-12-09 09:55:00.000000",
+ "custom_blocks": [],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "for_user": "",
+ "hide_custom": 0,
+ "icon": "shield-check",
+ "idx": 1,
+ "is_hidden": 0,
+ "label": "GST Intelligence",
+ "links": [
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "GST Intelligence",
+   "link_count": 3,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Compliance Ranking Dashboard",
+   "link_count": 0,
+   "link_to": "gst-compliance-dashboard",
+   "link_type": "Page",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "GST Business Profiles",
+   "link_count": 0,
+   "link_to": "GST Business Profile",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Return Filing Records",
+   "link_count": 0,
+   "link_to": "GST Return Filing Record",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Administration",
+   "link_count": 3,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "GST Intelligence Settings",
+   "link_count": 0,
+   "link_to": "GST Intelligence Settings",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "GST Data Providers",
+   "link_count": 0,
+   "link_to": "GST Data Provider",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Verification Logs",
+   "link_count": 0,
+   "link_to": "GST Verification Log",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  }
+ ],
+ "module": "GST Intelligence",
+ "name": "GST Intelligence",
+ "public": 1,
+ "roles": [
+  { "role": "System Manager" },
+  { "role": "Clothing Business Administrator" },
+  { "role": "Purchase User" },
+  { "role": "Sales User" }
+ ],
+ "shortcuts": [
+  {
+   "label": "Compliance Dashboard",
+   "link_to": "gst-compliance-dashboard",
+   "type": "Page"
+  },
+  {
+   "label": "GST Business Profiles",
+   "link_to": "GST Business Profile",
+   "type": "DocType"
+  }
+ ],
+ "title": "GST Intelligence"
+}

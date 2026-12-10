@@ -1,0 +1,321 @@
+{
+ "actions": [],
+ "autoname": "field:gstin",
+ "creation": "2026-12-09 09:50:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "gstin",
+  "pan",
+  "state_code",
+  "state_name",
+  "entity_type_code",
+  "column_break_id",
+  "verification_status",
+  "data_source",
+  "last_verified_on",
+  "filing_frequency",
+  "profile_section",
+  "legal_name",
+  "trade_name",
+  "constitution",
+  "taxpayer_type",
+  "einvoice_status",
+  "column_break_profile",
+  "registration_status",
+  "registration_date",
+  "cancellation_date",
+  "centre_jurisdiction",
+  "state_jurisdiction",
+  "address_section",
+  "principal_address",
+  "nature_of_business",
+  "additional_addresses",
+  "compliance_section",
+  "latest_compliance_score",
+  "latest_compliance_grade",
+  "insufficient_history",
+  "column_break_comp",
+  "latest_gstr1_score",
+  "latest_gstr3b_score",
+  "on_time_filing_pct",
+  "periods_evaluated",
+  "raw_section",
+  "raw_response_json"
+ ],
+ "fields": [
+  {
+   "fieldname": "gstin",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "GSTIN",
+   "reqd": 1,
+   "search_index": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "pan",
+   "fieldtype": "Data",
+   "in_standard_filter": 1,
+   "label": "PAN",
+   "read_only": 1
+  },
+  {
+   "fieldname": "state_code",
+   "fieldtype": "Data",
+   "label": "State Code",
+   "read_only": 1
+  },
+  {
+   "fieldname": "state_name",
+   "fieldtype": "Data",
+   "in_standard_filter": 1,
+   "label": "State Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "entity_type_code",
+   "fieldtype": "Data",
+   "label": "Entity Type Code",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_id",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Locally Derived",
+   "fieldname": "verification_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Verification Status",
+   "options": "Verified\nLocally Derived\nUser Entered\nUnavailable\nFailed"
+  },
+  {
+   "fieldname": "data_source",
+   "fieldtype": "Data",
+   "label": "Data Source",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_verified_on",
+   "fieldtype": "Datetime",
+   "label": "Last Verified On",
+   "read_only": 1
+  },
+  {
+   "default": "Unknown",
+   "fieldname": "filing_frequency",
+   "fieldtype": "Select",
+   "label": "Filing Frequency",
+   "options": "Monthly\nQRMP\nUnknown"
+  },
+  {
+   "fieldname": "profile_section",
+   "fieldtype": "Section Break",
+   "label": "Business Profile"
+  },
+  {
+   "fieldname": "legal_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Legal Business Name"
+  },
+  {
+   "fieldname": "trade_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Trade Name"
+  },
+  {
+   "fieldname": "constitution",
+   "fieldtype": "Data",
+   "label": "Constitution of Business"
+  },
+  {
+   "fieldname": "taxpayer_type",
+   "fieldtype": "Data",
+   "label": "Taxpayer Type"
+  },
+  {
+   "fieldname": "einvoice_status",
+   "fieldtype": "Data",
+   "label": "e-Invoice Status"
+  },
+  {
+   "fieldname": "column_break_profile",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Unverified",
+   "fieldname": "registration_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Registration Status",
+   "options": "Active\nSuspended\nCancelled\nInactive\nUnverified"
+  },
+  {
+   "fieldname": "registration_date",
+   "fieldtype": "Date",
+   "label": "Registration Date"
+  },
+  {
+   "fieldname": "cancellation_date",
+   "fieldtype": "Date",
+   "label": "Cancellation Date"
+  },
+  {
+   "fieldname": "centre_jurisdiction",
+   "fieldtype": "Data",
+   "label": "Centre Jurisdiction"
+  },
+  {
+   "fieldname": "state_jurisdiction",
+   "fieldtype": "Data",
+   "label": "State Jurisdiction"
+  },
+  {
+   "fieldname": "address_section",
+   "fieldtype": "Section Break",
+   "label": "Address & Activities"
+  },
+  {
+   "fieldname": "principal_address",
+   "fieldtype": "Small Text",
+   "label": "Principal Place of Business"
+  },
+  {
+   "fieldname": "nature_of_business",
+   "fieldtype": "Small Text",
+   "label": "Nature of Business Activities"
+  },
+  {
+   "fieldname": "additional_addresses",
+   "fieldtype": "Small Text",
+   "label": "Additional Places of Business"
+  },
+  {
+   "fieldname": "compliance_section",
+   "fieldtype": "Section Break",
+   "label": "Latest Compliance Summary"
+  },
+  {
+   "fieldname": "latest_compliance_score",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Compliance Score",
+   "precision": "2",
+   "read_only": 1
+  },
+  {
+   "fieldname": "latest_compliance_grade",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Compliance Grade",
+   "read_only": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "insufficient_history",
+   "fieldtype": "Check",
+   "label": "Insufficient Historical Data",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_comp",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "latest_gstr1_score",
+   "fieldtype": "Float",
+   "label": "GSTR-1 Score",
+   "precision": "2",
+   "read_only": 1
+  },
+  {
+   "fieldname": "latest_gstr3b_score",
+   "fieldtype": "Float",
+   "label": "GSTR-3B Score",
+   "precision": "2",
+   "read_only": 1
+  },
+  {
+   "fieldname": "on_time_filing_pct",
+   "fieldtype": "Percent",
+   "label": "On-Time Filing %",
+   "read_only": 1
+  },
+  {
+   "fieldname": "periods_evaluated",
+   "fieldtype": "Int",
+   "label": "Periods Evaluated",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "raw_section",
+   "fieldtype": "Section Break",
+   "label": "Raw Provider Payload"
+  },
+  {
+   "fieldname": "raw_response_json",
+   "fieldtype": "Code",
+   "label": "Raw Response JSON",
+   "options": "JSON",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-09 09:50:00.000000",
+ "modified_by": "Administrator",
+ "module": "GST Intelligence",
+ "name": "GST Business Profile",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Clothing Business Administrator",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Purchase User",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Sales User",
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Clothing Area Sales Manager"
+  },
+  {
+   "read": 1,
+   "role": "Clothing Regional Sales Manager"
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -1,0 +1,59 @@
+{
+ "app": "gst_intelligence",
+ "doctype": "Sidebar",
+ "header_icon": "shield-check",
+ "items": [
+  {
+   "child": 0,
+   "icon": "house",
+   "label": "GST Intelligence Home",
+   "link_to": "GST Intelligence",
+   "link_type": "Workspace",
+   "type": "Link"
+  },
+  {
+   "child": 0,
+   "icon": "bar-chart-2",
+   "label": "Compliance Ranking",
+   "link_to": "gst-compliance-dashboard",
+   "link_type": "Page",
+   "type": "Link"
+  },
+  {
+   "child": 0,
+   "icon": "building-2",
+   "label": "GST Business Profiles",
+   "link_to": "GST Business Profile",
+   "link_type": "DocType",
+   "type": "Link"
+  },
+  {
+   "child": 0,
+   "icon": "file-text",
+   "label": "Return Filing Records",
+   "link_to": "GST Return Filing Record",
+   "link_type": "DocType",
+   "type": "Link"
+  },
+  {
+   "child": 0,
+   "icon": "award",
+   "label": "Compliance Scores",
+   "link_to": "GST Compliance Score",
+   "link_type": "DocType",
+   "type": "Link"
+  },
+  {
+   "child": 0,
+   "icon": "settings",
+   "label": "GST Settings",
+   "link_to": "GST Intelligence Settings",
+   "link_type": "DocType",
+   "type": "Link"
+  }
+ ],
+ "module": "GST Intelligence",
+ "name": "GST Intelligence",
+ "standard": 1,
+ "title": "GST Intelligence"
+}

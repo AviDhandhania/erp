@@ -1,0 +1,100 @@
+{
+ "actions": [],
+ "autoname": "format:GST-LOG-{YYYY}-{#####}",
+ "creation": "2026-12-09 09:50:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "gstin",
+  "provider",
+  "status",
+  "column_break_1",
+  "http_status",
+  "duration_ms",
+  "requested_by",
+  "requested_on",
+  "error_message"
+ ],
+ "fields": [
+  {
+   "fieldname": "gstin",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "GSTIN",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "provider",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Provider"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Success\nCached\nLocally Derived\nFailed\nTimeout\nCAPTCHA Failed",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "http_status",
+   "fieldtype": "Int",
+   "label": "HTTP Status"
+  },
+  {
+   "fieldname": "duration_ms",
+   "fieldtype": "Int",
+   "label": "Duration (ms)"
+  },
+  {
+   "fieldname": "requested_by",
+   "fieldtype": "Link",
+   "label": "Requested By",
+   "options": "User"
+  },
+  {
+   "fieldname": "requested_on",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Requested On"
+  },
+  {
+   "fieldname": "error_message",
+   "fieldtype": "Small Text",
+   "label": "Error / Notes"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-09 09:50:00.000000",
+ "modified_by": "Administrator",
+ "module": "GST Intelligence",
+ "name": "GST Verification Log",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Clothing Business Administrator"
+  }
+ ],
+ "sort_field": "requested_on",
+ "sort_order": "DESC",
+ "states": []
+}

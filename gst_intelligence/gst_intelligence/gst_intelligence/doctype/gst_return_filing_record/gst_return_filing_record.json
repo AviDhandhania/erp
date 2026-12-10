@@ -1,0 +1,180 @@
+{
+ "actions": [],
+ "autoname": "format:GST-RET-{YYYY}-{#####}",
+ "creation": "2026-12-09 09:50:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "gstin",
+  "return_type",
+  "return_period",
+  "filing_frequency",
+  "column_break_1",
+  "statutory_due_date",
+  "extended_due_date",
+  "applicable_due_date",
+  "actual_filing_date",
+  "status_section",
+  "status",
+  "days_delayed",
+  "is_on_time",
+  "column_break_2",
+  "data_source",
+  "imported_on",
+  "raw_record_json"
+ ],
+ "fields": [
+  {
+   "fieldname": "gstin",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "GSTIN",
+   "options": "GST Business Profile",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "return_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Return Type",
+   "options": "GSTR-1\nGSTR-3B",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "YYYY-MM for monthly or YYYY-Q1..Q4 for quarterly",
+   "fieldname": "return_period",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Return Period",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "default": "Monthly",
+   "fieldname": "filing_frequency",
+   "fieldtype": "Select",
+   "label": "Filing Frequency",
+   "options": "Monthly\nQRMP",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "statutory_due_date",
+   "fieldtype": "Date",
+   "label": "Statutory Due Date"
+  },
+  {
+   "fieldname": "extended_due_date",
+   "fieldtype": "Date",
+   "label": "Extended Due Date"
+  },
+  {
+   "fieldname": "applicable_due_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Applicable Due Date"
+  },
+  {
+   "fieldname": "actual_filing_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Actual Filing Date"
+  },
+  {
+   "fieldname": "status_section",
+   "fieldtype": "Section Break",
+   "label": "Punctuality & Source"
+  },
+  {
+   "default": "Unavailable",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Filed\nMissing\nOverdue\nNot Yet Due\nUnavailable",
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "days_delayed",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Days Delayed"
+  },
+  {
+   "default": "0",
+   "fieldname": "is_on_time",
+   "fieldtype": "Check",
+   "label": "Filed On Time"
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "data_source",
+   "fieldtype": "Data",
+   "label": "Data Source"
+  },
+  {
+   "fieldname": "imported_on",
+   "fieldtype": "Datetime",
+   "label": "Imported On"
+  },
+  {
+   "fieldname": "raw_record_json",
+   "fieldtype": "Code",
+   "label": "Raw Record JSON",
+   "options": "JSON"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-09 09:50:00.000000",
+ "modified_by": "Administrator",
+ "module": "GST Intelligence",
+ "name": "GST Return Filing Record",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Clothing Business Administrator",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Purchase User",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Sales User",
+   "write": 1
+  }
+ ],
+ "sort_field": "return_period",
+ "sort_order": "DESC",
+ "states": []
+}

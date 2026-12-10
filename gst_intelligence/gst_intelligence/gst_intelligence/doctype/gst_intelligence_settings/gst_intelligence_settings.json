@@ -1,0 +1,88 @@
+{
+ "actions": [],
+ "creation": "2026-12-09 09:50:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "default_provider",
+  "scoring_window_months",
+  "column_break_1",
+  "cache_ttl_hours",
+  "auto_refresh_enabled",
+  "request_timeout_seconds",
+  "max_retries"
+ ],
+ "fields": [
+  {
+   "fieldname": "default_provider",
+   "fieldtype": "Link",
+   "label": "Default Data Provider",
+   "options": "GST Data Provider"
+  },
+  {
+   "default": "12",
+   "fieldname": "scoring_window_months",
+   "fieldtype": "Select",
+   "label": "Default Scoring Window (Months)",
+   "options": "6\n12\n24\n36",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "168",
+   "description": "Hours to cache retrieved GSTIN profiles before refreshing.",
+   "fieldname": "cache_ttl_hours",
+   "fieldtype": "Int",
+   "label": "Cache TTL (Hours)",
+   "reqd": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "auto_refresh_enabled",
+   "fieldtype": "Check",
+   "label": "Enable Scheduled Background Refresh"
+  },
+  {
+   "default": "15",
+   "fieldname": "request_timeout_seconds",
+   "fieldtype": "Int",
+   "label": "Provider Timeout (Seconds)",
+   "reqd": 1
+  },
+  {
+   "default": "2",
+   "fieldname": "max_retries",
+   "fieldtype": "Int",
+   "label": "Max Retries",
+   "reqd": 1
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-09 09:50:00.000000",
+ "modified_by": "Administrator",
+ "module": "GST Intelligence",
+ "name": "GST Intelligence Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "role": "Clothing Business Administrator",
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

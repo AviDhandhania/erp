@@ -1,0 +1,22 @@
+{
+ "creation": "2026-12-09 09:55:00.000000",
+ "docstatus": 0,
+ "doctype": "Page",
+ "icon": "shield-check",
+ "idx": 0,
+ "modified": "2026-12-09 09:55:00.000000",
+ "modified_by": "Administrator",
+ "module": "GST Intelligence",
+ "name": "gst-compliance-dashboard",
+ "owner": "Administrator",
+ "page_name": "gst-compliance-dashboard",
+ "roles": [
+  { "role": "System Manager" },
+  { "role": "Clothing Business Administrator" },
+  { "role": "Purchase User" },
+  { "role": "Sales User" }
+ ],
+ "standard": "Yes",
+ "system_page": 0,
+ "title": "GST Compliance Dashboard"
+}
