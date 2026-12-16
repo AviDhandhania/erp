@@ -319,6 +319,8 @@ function _show_gst_preview_dialog(frm, payload) {
 						frm.set_value("gst_intelligence_profile", profile.gstin);
 						frm.set_value("gst_verification_status", profile.verification_status);
 						frm.set_value("gst_registration_status", profile.registration_status);
+						frm.set_value("custom_gst_legal_name", profile.legal_name || "");
+						frm.set_value("custom_gst_trade_name", profile.trade_name || "");
 						frm.set_value("gst_compliance_score", score.total_score);
 						frm.set_value("gst_compliance_grade", score.compliance_grade);
 						frm.set_value("gst_on_time_pct", score.on_time_filing_pct);

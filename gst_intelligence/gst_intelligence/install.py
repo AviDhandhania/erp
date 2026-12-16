@@ -10,6 +10,7 @@ def after_install():
 
 def after_migrate():
 	ensure_party_custom_fields()
+	ensure_transaction_custom_fields()
 	ensure_default_provider_and_settings()
 
 
@@ -59,9 +60,25 @@ def ensure_party_custom_fields():
 				"read_only": 1,
 			},
 			{
+				"fieldname": "custom_gst_legal_name",
+				"label": "GST Legal Name",
+				"fieldtype": "Data",
+				"insert_after": "gst_registration_status",
+				"read_only": 1,
+				"in_standard_filter": 1,
+			},
+			{
+				"fieldname": "custom_gst_trade_name",
+				"label": "GST Trade Name",
+				"fieldtype": "Data",
+				"insert_after": "custom_gst_legal_name",
+				"read_only": 1,
+				"in_standard_filter": 1,
+			},
+			{
 				"fieldname": "gst_intel_col_break",
 				"fieldtype": "Column Break",
-				"insert_after": "gst_registration_status",
+				"insert_after": "custom_gst_trade_name",
 			},
 			{
 				"fieldname": "gst_compliance_score",
@@ -100,6 +117,41 @@ def ensure_party_custom_fields():
 		{"Supplier": _build_fields(sup_anchor), "Customer": _build_fields(cust_anchor)},
 		update=True,
 	)
+
+
+def ensure_transaction_custom_fields():
+	"""Propagate GST Legal Name and Trade Name onto Sales and Purchase commercial documents."""
+	def _build_tx_fields(party_field: str, insert_after: str) -> list[dict]:
+		return [
+			{
+				"fieldname": "custom_gst_legal_name",
+				"label": "GST Legal Name",
+				"fieldtype": "Data",
+				"insert_after": insert_after,
+				"fetch_from": f"{party_field}.custom_gst_legal_name",
+				"fetch_if_empty": 1,
+				"read_only": 1,
+			},
+			{
+				"fieldname": "custom_gst_trade_name",
+				"label": "GST Trade Name",
+				"fieldtype": "Data",
+				"insert_after": "custom_gst_legal_name",
+				"fetch_from": f"{party_field}.custom_gst_trade_name",
+				"fetch_if_empty": 1,
+				"read_only": 1,
+			},
+		]
+
+	custom_fields = {
+		"Sales Order": _build_tx_fields("customer", "customer_name"),
+		"Delivery Note": _build_tx_fields("customer", "customer_name"),
+		"Sales Invoice": _build_tx_fields("customer", "customer_name"),
+		"Purchase Order": _build_tx_fields("supplier", "supplier_name"),
+		"Purchase Receipt": _build_tx_fields("supplier", "supplier_name"),
+		"Purchase Invoice": _build_tx_fields("supplier", "supplier_name"),
+	}
+	create_custom_fields(custom_fields, update=True)
 
 
 def ensure_default_provider_and_settings():

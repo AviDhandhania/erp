@@ -214,13 +214,7 @@ def apply_gst_profile_to_party(
 	if doctype == "Customer" and prof.constitution and (overwrite or not doc.get("customer_type")):
 		doc.customer_type = "Individual" if "Proprietor" in prof.constitution else "Company"
 
-	doc.set("gst_intelligence_profile", prof.name)
-	doc.set("gst_verification_status", prof.verification_status)
-	doc.set("gst_registration_status", prof.registration_status)
-	doc.set("gst_compliance_score", flt(prof.latest_compliance_score))
-	doc.set("gst_compliance_grade", prof.latest_compliance_grade or "Insufficient Data")
-	doc.set("gst_on_time_pct", flt(prof.on_time_filing_pct))
-	doc.set("gst_last_verified", prof.last_verified_on)
+	_sync_party_gst_fields(doc, prof)
 	doc.save()
 
 	address_name = None
@@ -486,6 +480,21 @@ def get_compliance_dashboard_data(
 	}
 
 
+def _sync_party_gst_fields(doc, prof) -> None:
+	"""Copy linked GST Business Profile attributes (including Legal & Trade Name) onto party doc."""
+	doc.set("gst_intelligence_profile", prof.name)
+	doc.set("gst_verification_status", prof.verification_status)
+	doc.set("gst_registration_status", prof.registration_status)
+	doc.set("gst_compliance_score", flt(prof.latest_compliance_score))
+	doc.set("gst_compliance_grade", prof.latest_compliance_grade or "Insufficient Data")
+	doc.set("gst_on_time_pct", flt(prof.on_time_filing_pct))
+	doc.set("gst_last_verified", prof.last_verified_on)
+	if hasattr(doc, "custom_gst_legal_name"):
+		doc.set("custom_gst_legal_name", prof.legal_name or "")
+	if hasattr(doc, "custom_gst_trade_name"):
+		doc.set("custom_gst_trade_name", prof.trade_name or "")
+
+
 def on_party_validate(doc, method=None):
 	"""Validate GSTIN format/checksum and sync GST Business Profile fields directly onto doc."""
 	gstin = normalize_gstin(doc.get("gstin"))
@@ -496,6 +505,8 @@ def on_party_validate(doc, method=None):
 			"gst_registration_status",
 			"gst_compliance_grade",
 			"gst_last_verified",
+			"custom_gst_legal_name",
+			"custom_gst_trade_name",
 		):
 			if hasattr(doc, f):
 				doc.set(f, None)
@@ -527,13 +538,62 @@ def on_party_validate(doc, method=None):
 			).insert(ignore_permissions=True)
 
 		prof = frappe.get_doc("GST Business Profile", gstin)
-		doc.set("gst_intelligence_profile", prof.name)
-		doc.set("gst_verification_status", prof.verification_status)
-		doc.set("gst_registration_status", prof.registration_status)
-		doc.set("gst_compliance_score", flt(prof.latest_compliance_score))
-		doc.set("gst_compliance_grade", prof.latest_compliance_grade or "Insufficient Data")
-		doc.set("gst_on_time_pct", flt(prof.on_time_filing_pct))
-		doc.set("gst_last_verified", prof.last_verified_on)
+		_sync_party_gst_fields(doc, prof)
 	except Exception:
 		# Never break Supplier or Customer creation if an external lookup fails
 		frappe.log_error(frappe.get_traceback(), f"GST Intelligence on_party_validate warning: {gstin}")
+
+
+_TRANSACTION_PARTY_MAP = {
+	"Sales Order": ("Customer", "customer"),
+	"Delivery Note": ("Customer", "customer"),
+	"Sales Invoice": ("Customer", "customer"),
+	"Purchase Order": ("Supplier", "supplier"),
+	"Purchase Receipt": ("Supplier", "supplier"),
+	"Purchase Invoice": ("Supplier", "supplier"),
+}
+
+
+def sync_transaction_party_gst_names(doc, method=None):
+	"""Populate custom_gst_legal_name and custom_gst_trade_name on commercial documents from Party / Profile."""
+	mapping = _TRANSACTION_PARTY_MAP.get(doc.doctype)
+	if not mapping:
+		return
+	if not hasattr(doc, "custom_gst_legal_name") and not hasattr(doc, "custom_gst_trade_name"):
+		return
+
+	party_doctype, party_field = mapping
+	party_name = doc.get(party_field)
+	if not party_name:
+		if hasattr(doc, "custom_gst_legal_name"):
+			doc.set("custom_gst_legal_name", None)
+		if hasattr(doc, "custom_gst_trade_name"):
+			doc.set("custom_gst_trade_name", None)
+		return
+
+	party_row = frappe.db.get_value(
+		party_doctype,
+		party_name,
+		["custom_gst_legal_name", "custom_gst_trade_name", "gst_intelligence_profile", "gstin"],
+		as_dict=True,
+	) or {}
+
+	legal_name = party_row.get("custom_gst_legal_name") or ""
+	trade_name = party_row.get("custom_gst_trade_name") or ""
+
+	if (not legal_name or not trade_name) and (party_row.get("gst_intelligence_profile") or party_row.get("gstin")):
+		profile_name = party_row.get("gst_intelligence_profile") or normalize_gstin(party_row.get("gstin"))
+		if profile_name and frappe.db.exists("GST Business Profile", profile_name):
+			prof_names = frappe.db.get_value(
+				"GST Business Profile",
+				profile_name,
+				["legal_name", "trade_name"],
+				as_dict=True,
+			) or {}
+			legal_name = legal_name or prof_names.get("legal_name") or ""
+			trade_name = trade_name or prof_names.get("trade_name") or ""
+
+	if hasattr(doc, "custom_gst_legal_name"):
+		doc.set("custom_gst_legal_name", legal_name or None)
+	if hasattr(doc, "custom_gst_trade_name"):
+		doc.set("custom_gst_trade_name", trade_name or None)

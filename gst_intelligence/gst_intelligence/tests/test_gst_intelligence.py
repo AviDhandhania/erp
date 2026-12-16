@@ -352,3 +352,81 @@ class TestGSTIntelligence(unittest.TestCase):
 			self.assertEqual(res["profile"]["legal_name"], "PORTAL TEXTILES PVT LTD")
 			self.assertEqual(res["score"]["returns_filed"], 3)
 			self.assertEqual(res["score"]["compliance_grade"], "A - Excellent")
+
+	def test_legal_and_trade_name_saved_to_party_and_propagated_to_transactions(self):
+		from gst_intelligence.api import (
+			apply_gst_profile_to_party,
+			on_party_validate,
+			sync_transaction_party_gst_names,
+		)
+
+		gstin_sup = _make_gstin("27AABCT9001A1Z")
+		gstin_cust = _make_gstin("29AABCT9002B1Z")
+
+		for gstin, legal, trade in [
+			(gstin_sup, "SYNTHETIC MILLS LEGAL PVT LTD", "SYNTHETIC MILLS TRADE"),
+			(gstin_cust, "SYNTHETIC RETAIL LEGAL LLP", "SYNTHETIC RETAIL TRADE"),
+		]:
+			if frappe.db.exists("GST Business Profile", gstin):
+				prof = frappe.get_doc("GST Business Profile", gstin)
+			else:
+				prof = frappe.get_doc({"doctype": "GST Business Profile", "gstin": gstin})
+			prof.legal_name = legal
+			prof.trade_name = trade
+			prof.registration_status = "Active"
+			prof.verification_status = "Verified"
+			prof.save(ignore_permissions=True)
+
+		supplier_group = frappe.db.get_value("Supplier Group", {"is_group": 0}, "name") or "Raw Material"
+		customer_group = frappe.db.get_value("Customer Group", {"is_group": 0}, "name") or "Commercial"
+		territory = frappe.db.get_value("Territory", {"is_group": 0}, "name") or "India"
+
+		sup = frappe.get_doc(
+			{
+				"doctype": "Supplier",
+				"supplier_name": "Test Synthetic Supplier Name",
+				"supplier_group": supplier_group,
+				"gstin": gstin_sup,
+			}
+		).insert(ignore_permissions=True)
+
+		apply_gst_profile_to_party("Supplier", sup.name, gstin_sup, overwrite_existing=0)
+		sup.reload()
+		self.assertEqual(sup.custom_gst_legal_name, "SYNTHETIC MILLS LEGAL PVT LTD")
+		self.assertEqual(sup.custom_gst_trade_name, "SYNTHETIC MILLS TRADE")
+
+		cust = frappe.get_doc(
+			{
+				"doctype": "Customer",
+				"customer_name": "Test Synthetic Customer Name",
+				"customer_group": customer_group,
+				"territory": territory,
+				"gstin": gstin_cust,
+			}
+		).insert(ignore_permissions=True)
+
+		apply_gst_profile_to_party("Customer", cust.name, gstin_cust, overwrite_existing=1)
+		cust.reload()
+		self.assertEqual(cust.customer_name, "SYNTHETIC RETAIL TRADE")
+		self.assertEqual(cust.custom_gst_legal_name, "SYNTHETIC RETAIL LEGAL LLP")
+		self.assertEqual(cust.custom_gst_trade_name, "SYNTHETIC RETAIL TRADE")
+
+		# Verify propagation to Sales Invoice, Sales Order, Delivery Note
+		for dt in ("Sales Invoice", "Sales Order", "Delivery Note"):
+			tx = frappe.get_doc({"doctype": dt, "customer": cust.name})
+			sync_transaction_party_gst_names(tx)
+			self.assertEqual(tx.custom_gst_legal_name, "SYNTHETIC RETAIL LEGAL LLP")
+			self.assertEqual(tx.custom_gst_trade_name, "SYNTHETIC RETAIL TRADE")
+
+		# Verify propagation to Purchase Invoice, Purchase Order, Purchase Receipt
+		for dt in ("Purchase Invoice", "Purchase Order", "Purchase Receipt"):
+			tx = frappe.get_doc({"doctype": dt, "supplier": sup.name})
+			sync_transaction_party_gst_names(tx)
+			self.assertEqual(tx.custom_gst_legal_name, "SYNTHETIC MILLS LEGAL PVT LTD")
+			self.assertEqual(tx.custom_gst_trade_name, "SYNTHETIC MILLS TRADE")
+
+		# Verify clearing GSTIN clears custom_gst_legal_name & custom_gst_trade_name
+		sup.gstin = ""
+		on_party_validate(sup)
+		self.assertIsNone(sup.custom_gst_legal_name)
+		self.assertIsNone(sup.custom_gst_trade_name)

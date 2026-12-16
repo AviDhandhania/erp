@@ -1950,3 +1950,29 @@ Session 13 completed the critical gate approval architecture, exact revision loc
 
 6. **Boundary Enforcement**:
    - Completed strictly within Session 18 scope. Stopped cleanly before Session 19 (Test and production certification matrix).
+
+---
+
+### GST Intelligence Session — Legal Name & Trade Name Party Persistence & Transaction Propagation (2026-12-16)
+
+- **Scope:** Persist `legal_name` and `trade_name` fetched via `gst_intelligence` onto `Supplier` and `Customer` (`custom_gst_legal_name`, `custom_gst_trade_name`) and automatically propagate them onto commercial/invoice DocTypes (`Sales Order`, `Delivery Note`, `Sales Invoice`, `Purchase Order`, `Purchase Receipt`, `Purchase Invoice`).
+- **Files Changed:**
+  - `gst_intelligence/gst_intelligence/install.py`: Added `custom_gst_legal_name` and `custom_gst_trade_name` custom fields on `Supplier` and `Customer`, plus `ensure_transaction_custom_fields()` adding read-only `fetch_from` custom fields on `Sales Order`, `Delivery Note`, `Sales Invoice`, `Purchase Order`, `Purchase Receipt`, and `Purchase Invoice`.
+  - `gst_intelligence/gst_intelligence/hooks.py`: Wired `validate` doc_events on all 6 commercial/invoice DocTypes to `gst_intelligence.api.sync_transaction_party_gst_names`.
+  - `gst_intelligence/gst_intelligence/api.py`: Extracted shared `_sync_party_gst_fields(doc, prof)` helper used by both `apply_gst_profile_to_party` and `on_party_validate` (and cleared the fields when `gstin` is removed); added `sync_transaction_party_gst_names(doc, method=None)` with fallback lookup from `GST Business Profile`.
+  - `gst_intelligence/gst_intelligence/public/js/gst_party.js`: Populated `custom_gst_legal_name` and `custom_gst_trade_name` when filling new `Supplier`/`Customer` forms from a GST profile.
+  - `gst_intelligence/gst_intelligence/tests/test_gst_intelligence.py`: Added `test_legal_and_trade_name_saved_to_party_and_propagated_to_transactions` using synthetic test data.
+- **Decisions Made:**
+  - Used non-invasive Custom Fields (`custom_gst_legal_name`, `custom_gst_trade_name`) with `read_only: 1`, `fetch_from` for Desk UI responsiveness, and server-side `validate` hooks (`sync_transaction_party_gst_names`) so API/ORM/background document creation also populates both fields without modifying ERPNext core controllers.
+- **Exact Test Results:**
+  - `python -m py_compile` on `install.py`, `hooks.py`, `api.py`, `test_gst_intelligence.py`: **passed (exit 0)**.
+  - `node --check gst_party.js`: **passed (exit 0)**.
+  - `bench --site clothing.local migrate` (run twice): **passed (exit 0)**.
+  - `bench --site clothing.local run-tests --app gst_intelligence --test-category all`: **10/10 passed in 11.385s (OK)**.
+- **Security Findings & Unresolved Risks:**
+  - `custom_gst_legal_name` and `custom_gst_trade_name` are read-only server-synced fields derived from `GST Business Profile` / party records; no new external endpoints or unauthenticated writes were introduced.
+  - Existing transactions created prior to this migration will not be backfilled automatically unless re-saved or migrated in a dedicated backfill script.
+- **Business Decisions Required:**
+  - Confirm whether custom Print Formats for Sales/Purchase Invoices should display `custom_gst_legal_name` alongside `customer_name`/`supplier_name` when Trade Name differs from Legal Name.
+- **Recommended Next Session:**
+  - Resume the production certification matrix (Session 19) or add an optional Print Format / backfill helper if needed.

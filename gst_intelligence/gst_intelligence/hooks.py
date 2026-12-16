@@ -25,6 +25,24 @@ doc_events = {
 	"Customer": {
 		"validate": "gst_intelligence.api.on_party_validate",
 	},
+	"Sales Order": {
+		"validate": "gst_intelligence.api.sync_transaction_party_gst_names",
+	},
+	"Delivery Note": {
+		"validate": "gst_intelligence.api.sync_transaction_party_gst_names",
+	},
+	"Sales Invoice": {
+		"validate": "gst_intelligence.api.sync_transaction_party_gst_names",
+	},
+	"Purchase Order": {
+		"validate": "gst_intelligence.api.sync_transaction_party_gst_names",
+	},
+	"Purchase Receipt": {
+		"validate": "gst_intelligence.api.sync_transaction_party_gst_names",
+	},
+	"Purchase Invoice": {
+		"validate": "gst_intelligence.api.sync_transaction_party_gst_names",
+	},
 }
 
 scheduler_events = {
