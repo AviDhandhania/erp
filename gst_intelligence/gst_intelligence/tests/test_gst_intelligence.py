@@ -373,6 +373,10 @@ class TestGSTIntelligence(unittest.TestCase):
 				prof = frappe.get_doc({"doctype": "GST Business Profile", "gstin": gstin})
 			prof.legal_name = legal
 			prof.trade_name = trade
+			prof.constitution = "Private Limited Company"
+			prof.taxpayer_type = "Regular"
+			prof.state_name = "Maharashtra" if gstin == gstin_sup else "Karnataka"
+			prof.principal_address = "100 Synthetic Industrial Area"
 			prof.registration_status = "Active"
 			prof.verification_status = "Verified"
 			prof.save(ignore_permissions=True)
@@ -394,6 +398,10 @@ class TestGSTIntelligence(unittest.TestCase):
 		sup.reload()
 		self.assertEqual(sup.custom_gst_legal_name, "SYNTHETIC MILLS LEGAL PVT LTD")
 		self.assertEqual(sup.custom_gst_trade_name, "SYNTHETIC MILLS TRADE")
+		self.assertEqual(sup.custom_gst_constitution, "Private Limited Company")
+		self.assertEqual(sup.custom_gst_taxpayer_type, "Regular")
+		self.assertEqual(sup.custom_gst_state_name, "Maharashtra")
+		self.assertEqual(sup.custom_gst_principal_address, "100 Synthetic Industrial Area")
 
 		cust = frappe.get_doc(
 			{

@@ -15,14 +15,145 @@ def after_migrate():
 
 
 def ensure_party_custom_fields():
-	"""Add GST Intelligence tab and summary fields to Supplier and Customer via Custom Fields."""
-	def _build_fields(tab_insert_after: str) -> list[dict]:
+	"""Add GST Intelligence fields across native ERPNext tabs (Details, Address & Contact, Tax, GST Intelligence)."""
+	def _build_fields(party_type: str, tax_anchor: str) -> list[dict]:
+		name_anchor = "supplier_name" if party_type == "Supplier" else "customer_name"
+		type_anchor = "supplier_type" if party_type == "Supplier" else "customer_type"
 		return [
+			# --- Details Tab ---
+			{
+				"fieldname": "custom_gst_legal_name",
+				"label": "GST Legal Name",
+				"fieldtype": "Data",
+				"insert_after": name_anchor,
+				"read_only": 1,
+				"in_standard_filter": 1,
+			},
+			{
+				"fieldname": "custom_gst_trade_name",
+				"label": "GST Trade Name",
+				"fieldtype": "Data",
+				"insert_after": "custom_gst_legal_name",
+				"read_only": 1,
+				"in_standard_filter": 1,
+			},
+			{
+				"fieldname": "custom_gst_constitution",
+				"label": "Constitution of Business",
+				"fieldtype": "Data",
+				"insert_after": type_anchor,
+				"read_only": 1,
+			},
+			{
+				"fieldname": "custom_gst_nature_of_business",
+				"label": "Nature of Business Activities",
+				"fieldtype": "Small Text",
+				"insert_after": "custom_gst_constitution",
+				"read_only": 1,
+			},
+			# --- Address & Contact Tab ---
+			{
+				"fieldname": "custom_gst_addresses_sec",
+				"label": "GST Registered Places of Business",
+				"fieldtype": "Section Break",
+				"collapsible": 1,
+				"insert_after": "contact_html",
+			},
+			{
+				"fieldname": "custom_gst_principal_address",
+				"label": "GST Principal Place of Business",
+				"fieldtype": "Small Text",
+				"insert_after": "custom_gst_addresses_sec",
+				"read_only": 1,
+			},
+			{
+				"fieldname": "custom_gst_additional_addresses",
+				"label": "GST Additional Places of Business",
+				"fieldtype": "Small Text",
+				"insert_after": "custom_gst_principal_address",
+				"read_only": 1,
+			},
+			# --- Tax Tab ---
+			{
+				"fieldname": "custom_gst_tax_details_sec",
+				"label": "GST Registration & Jurisdiction",
+				"fieldtype": "Section Break",
+				"insert_after": tax_anchor,
+			},
+			{
+				"fieldname": "custom_gst_taxpayer_type",
+				"label": "Taxpayer Type",
+				"fieldtype": "Data",
+				"insert_after": "custom_gst_tax_details_sec",
+				"read_only": 1,
+			},
+			{
+				"fieldname": "custom_gst_filing_frequency",
+				"label": "Filing Frequency",
+				"fieldtype": "Data",
+				"insert_after": "custom_gst_taxpayer_type",
+				"read_only": 1,
+			},
+			{
+				"fieldname": "custom_gst_einvoice_status",
+				"label": "e-Invoice Status",
+				"fieldtype": "Data",
+				"insert_after": "custom_gst_filing_frequency",
+				"read_only": 1,
+			},
+			{
+				"fieldname": "custom_gst_registration_date",
+				"label": "Registration Date",
+				"fieldtype": "Date",
+				"insert_after": "custom_gst_einvoice_status",
+				"read_only": 1,
+			},
+			{
+				"fieldname": "custom_gst_cancellation_date",
+				"label": "Cancellation Date",
+				"fieldtype": "Date",
+				"insert_after": "custom_gst_registration_date",
+				"read_only": 1,
+			},
+			{
+				"fieldname": "custom_gst_tax_col_break",
+				"fieldtype": "Column Break",
+				"insert_after": "custom_gst_cancellation_date",
+			},
+			{
+				"fieldname": "custom_gst_state_name",
+				"label": "GST State",
+				"fieldtype": "Data",
+				"insert_after": "custom_gst_tax_col_break",
+				"read_only": 1,
+			},
+			{
+				"fieldname": "custom_gst_state_code",
+				"label": "GST State Code",
+				"fieldtype": "Data",
+				"insert_after": "custom_gst_state_name",
+				"read_only": 1,
+			},
+			{
+				"fieldname": "custom_gst_centre_jurisdiction",
+				"label": "Centre Jurisdiction",
+				"fieldtype": "Data",
+				"insert_after": "custom_gst_state_code",
+				"read_only": 1,
+			},
+			{
+				"fieldname": "custom_gst_state_jurisdiction",
+				"label": "State Jurisdiction",
+				"fieldtype": "Data",
+				"insert_after": "custom_gst_centre_jurisdiction",
+				"read_only": 1,
+			},
+			# --- GST Intelligence Tab ---
 			{
 				"fieldname": "gst_intelligence_tab",
 				"label": "GST Intelligence",
 				"fieldtype": "Tab Break",
-				"insert_after": tab_insert_after,
+				"insert_after": "custom_gst_state_jurisdiction",
 			},
 			{
 				"fieldname": "gst_intelligence_summary_html",
@@ -60,25 +191,16 @@ def ensure_party_custom_fields():
 				"read_only": 1,
 			},
 			{
-				"fieldname": "custom_gst_legal_name",
-				"label": "GST Legal Name",
+				"fieldname": "custom_gst_data_source",
+				"label": "Data Source",
 				"fieldtype": "Data",
 				"insert_after": "gst_registration_status",
 				"read_only": 1,
-				"in_standard_filter": 1,
-			},
-			{
-				"fieldname": "custom_gst_trade_name",
-				"label": "GST Trade Name",
-				"fieldtype": "Data",
-				"insert_after": "custom_gst_legal_name",
-				"read_only": 1,
-				"in_standard_filter": 1,
 			},
 			{
 				"fieldname": "gst_intel_col_break",
 				"fieldtype": "Column Break",
-				"insert_after": "custom_gst_trade_name",
+				"insert_after": "custom_gst_data_source",
 			},
 			{
 				"fieldname": "gst_compliance_score",
@@ -103,18 +225,41 @@ def ensure_party_custom_fields():
 				"read_only": 1,
 			},
 			{
+				"fieldname": "custom_gst_gstr1_score",
+				"label": "GSTR-1 Score",
+				"fieldtype": "Float",
+				"precision": "2",
+				"insert_after": "gst_on_time_pct",
+				"read_only": 1,
+			},
+			{
+				"fieldname": "custom_gst_gstr3b_score",
+				"label": "GSTR-3B Score",
+				"fieldtype": "Float",
+				"precision": "2",
+				"insert_after": "custom_gst_gstr1_score",
+				"read_only": 1,
+			},
+			{
+				"fieldname": "custom_gst_periods_evaluated",
+				"label": "Periods Evaluated",
+				"fieldtype": "Int",
+				"insert_after": "custom_gst_gstr3b_score",
+				"read_only": 1,
+			},
+			{
 				"fieldname": "gst_last_verified",
 				"label": "Last Verified On",
 				"fieldtype": "Datetime",
-				"insert_after": "gst_on_time_pct",
+				"insert_after": "custom_gst_periods_evaluated",
 				"read_only": 1,
 			},
 		]
 
-	sup_anchor = "is_reverse_charge_applicable" if frappe.db.exists("Custom Field", {"dt": "Supplier", "fieldname": "is_reverse_charge_applicable"}) else "pan"
-	cust_anchor = "gst_category" if frappe.db.exists("Custom Field", {"dt": "Customer", "fieldname": "gst_category"}) else "pan"
+	sup_anchor = "is_reverse_charge_applicable" if frappe.db.exists("Custom Field", {"dt": "Supplier", "fieldname": "is_reverse_charge_applicable"}) else "tax_id"
+	cust_anchor = "gst_category" if frappe.db.exists("Custom Field", {"dt": "Customer", "fieldname": "gst_category"}) else "tax_id"
 	create_custom_fields(
-		{"Supplier": _build_fields(sup_anchor), "Customer": _build_fields(cust_anchor)},
+		{"Supplier": _build_fields("Supplier", sup_anchor), "Customer": _build_fields("Customer", cust_anchor)},
 		update=True,
 	)
 

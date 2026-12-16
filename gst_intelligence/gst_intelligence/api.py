@@ -480,8 +480,31 @@ def get_compliance_dashboard_data(
 	}
 
 
+_PARTY_PROFILE_TEXT_FIELDS = (
+	("custom_gst_legal_name", "legal_name"),
+	("custom_gst_trade_name", "trade_name"),
+	("custom_gst_constitution", "constitution"),
+	("custom_gst_nature_of_business", "nature_of_business"),
+	("custom_gst_principal_address", "principal_address"),
+	("custom_gst_additional_addresses", "additional_addresses"),
+	("custom_gst_taxpayer_type", "taxpayer_type"),
+	("custom_gst_filing_frequency", "filing_frequency"),
+	("custom_gst_einvoice_status", "einvoice_status"),
+	("custom_gst_state_name", "state_name"),
+	("custom_gst_state_code", "state_code"),
+	("custom_gst_centre_jurisdiction", "centre_jurisdiction"),
+	("custom_gst_state_jurisdiction", "state_jurisdiction"),
+	("custom_gst_data_source", "data_source"),
+)
+
+_PARTY_PROFILE_DATE_FIELDS = (
+	("custom_gst_registration_date", "registration_date"),
+	("custom_gst_cancellation_date", "cancellation_date"),
+)
+
+
 def _sync_party_gst_fields(doc, prof) -> None:
-	"""Copy linked GST Business Profile attributes (including Legal & Trade Name) onto party doc."""
+	"""Copy linked GST Business Profile attributes across native ERPNext tabs onto party doc."""
 	doc.set("gst_intelligence_profile", prof.name)
 	doc.set("gst_verification_status", prof.verification_status)
 	doc.set("gst_registration_status", prof.registration_status)
@@ -489,30 +512,42 @@ def _sync_party_gst_fields(doc, prof) -> None:
 	doc.set("gst_compliance_grade", prof.latest_compliance_grade or "Insufficient Data")
 	doc.set("gst_on_time_pct", flt(prof.on_time_filing_pct))
 	doc.set("gst_last_verified", prof.last_verified_on)
-	if hasattr(doc, "custom_gst_legal_name"):
-		doc.set("custom_gst_legal_name", prof.legal_name or "")
-	if hasattr(doc, "custom_gst_trade_name"):
-		doc.set("custom_gst_trade_name", prof.trade_name or "")
+
+	for doc_field, prof_field in _PARTY_PROFILE_TEXT_FIELDS:
+		if hasattr(doc, doc_field):
+			doc.set(doc_field, prof.get(prof_field) or "")
+	for doc_field, prof_field in _PARTY_PROFILE_DATE_FIELDS:
+		if hasattr(doc, doc_field):
+			doc.set(doc_field, prof.get(prof_field) or None)
+	if hasattr(doc, "custom_gst_gstr1_score"):
+		doc.set("custom_gst_gstr1_score", flt(prof.latest_gstr1_score))
+	if hasattr(doc, "custom_gst_gstr3b_score"):
+		doc.set("custom_gst_gstr3b_score", flt(prof.latest_gstr3b_score))
+	if hasattr(doc, "custom_gst_periods_evaluated"):
+		doc.set("custom_gst_periods_evaluated", cint(prof.periods_evaluated))
 
 
 def on_party_validate(doc, method=None):
 	"""Validate GSTIN format/checksum and sync GST Business Profile fields directly onto doc."""
 	gstin = normalize_gstin(doc.get("gstin"))
 	if not gstin:
-		for f in (
+		clear_fields = [
 			"gst_intelligence_profile",
 			"gst_verification_status",
 			"gst_registration_status",
 			"gst_compliance_grade",
 			"gst_last_verified",
-			"custom_gst_legal_name",
-			"custom_gst_trade_name",
-		):
+			*(df for df, _ in _PARTY_PROFILE_TEXT_FIELDS),
+			*(df for df, _ in _PARTY_PROFILE_DATE_FIELDS),
+		]
+		for f in clear_fields:
 			if hasattr(doc, f):
 				doc.set(f, None)
-		for f in ("gst_compliance_score", "gst_on_time_pct"):
+		for f in ("gst_compliance_score", "gst_on_time_pct", "custom_gst_gstr1_score", "custom_gst_gstr3b_score"):
 			if hasattr(doc, f):
 				doc.set(f, 0.0)
+		if hasattr(doc, "custom_gst_periods_evaluated"):
+			doc.set("custom_gst_periods_evaluated", 0)
 		return
 
 	doc.gstin = gstin

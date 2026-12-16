@@ -1976,3 +1976,17 @@ Session 13 completed the critical gate approval architecture, exact revision loc
   - Confirm whether custom Print Formats for Sales/Purchase Invoices should display `custom_gst_legal_name` alongside `customer_name`/`supplier_name` when Trade Name differs from Legal Name.
 - **Recommended Next Session:**
   - Resume the production certification matrix (Session 19) or add an optional Print Format / backfill helper if needed.
+
+---
+
+### GST Intelligence Session — Native ERPNext Tab Field Placement (2026-12-17)
+
+- **Scope:** Place all `GST Business Profile` details across the appropriate native ERPNext tabs (`Details`, `Address & Contact`, `Tax`, and `GST Intelligence`) on `Supplier` and `Customer` using Custom Fields without modifying any Frappe/ERPNext/Insights/India Compliance source code.
+- **Files Changed:**
+  - `gst_intelligence/gst_intelligence/install.py`: Placed `custom_gst_legal_name` and `custom_gst_trade_name` after `supplier_name`/`customer_name`, `custom_gst_constitution` and `custom_gst_nature_of_business` after `supplier_type`/`customer_type` in **Details**; `custom_gst_principal_address` and `custom_gst_additional_addresses` in **Address & Contact**; `custom_gst_taxpayer_type`, `custom_gst_filing_frequency`, `custom_gst_einvoice_status`, `custom_gst_registration_date`, `custom_gst_cancellation_date`, `custom_gst_state_name`, `custom_gst_state_code`, `custom_gst_centre_jurisdiction`, and `custom_gst_state_jurisdiction` in **Tax**; and `custom_gst_data_source`, `custom_gst_gstr1_score`, `custom_gst_gstr3b_score`, `custom_gst_periods_evaluated` in **GST Intelligence**.
+  - `gst_intelligence/gst_intelligence/api.py`: Synced all native-tab fields in `_sync_party_gst_fields` and cleared them in `on_party_validate` when `gstin` is removed.
+  - `gst_intelligence/gst_intelligence/tests/test_gst_intelligence.py`: Extended `test_legal_and_trade_name_saved_to_party_and_propagated_to_transactions` to assert native-tab fields (`custom_gst_constitution`, `custom_gst_taxpayer_type`, `custom_gst_state_name`, `custom_gst_principal_address`).
+- **Exact Test Results:**
+  - `python -m py_compile` on `install.py`, `api.py`, `test_gst_intelligence.py`: **passed (exit 0)**.
+  - `bench --site clothing.local migrate` (run twice): **passed (exit 0)**.
+  - `bench --site clothing.local run-tests --app gst_intelligence --test-category all`: **10/10 passed in 11.317s (OK)**.
