@@ -12,6 +12,7 @@ def after_migrate():
 	ensure_party_custom_fields()
 	ensure_transaction_custom_fields()
 	ensure_default_provider_and_settings()
+	backfill_existing_party_gst_fields()
 	frappe.clear_cache()
 
 
@@ -333,3 +334,30 @@ def ensure_default_provider_and_settings():
 	if not settings.default_provider or settings.default_provider == "Local GSTIN Parser":
 		settings.default_provider = "GST Portal (Manual CAPTCHA)"
 		settings.save(ignore_permissions=True)
+
+
+def backfill_existing_party_gst_fields():
+	"""Populate new custom_gst_* fields on existing Suppliers/Customers linked to a GST Business Profile."""
+	from gst_intelligence.api import _PARTY_PROFILE_DATE_FIELDS, _PARTY_PROFILE_TEXT_FIELDS
+	from gst_intelligence.validator import normalize_gstin
+
+	for dt in ("Supplier", "Customer"):
+		rows = frappe.get_all(
+			dt,
+			filters={"gst_intelligence_profile": ["is", "set"]},
+			fields=["name", "gstin", "gst_intelligence_profile"],
+		)
+		for row in rows:
+			prof_name = row.get("gst_intelligence_profile") or normalize_gstin(row.get("gstin"))
+			if not prof_name or not frappe.db.exists("GST Business Profile", prof_name):
+				continue
+			prof = frappe.get_doc("GST Business Profile", prof_name)
+			updates = {}
+			for doc_field, prof_field in _PARTY_PROFILE_TEXT_FIELDS:
+				updates[doc_field] = prof.get(prof_field) or ""
+			for doc_field, prof_field in _PARTY_PROFILE_DATE_FIELDS:
+				updates[doc_field] = prof.get(prof_field) or None
+			updates["custom_gst_gstr1_score"] = frappe.utils.flt(prof.latest_gstr1_score)
+			updates["custom_gst_gstr3b_score"] = frappe.utils.flt(prof.latest_gstr3b_score)
+			updates["custom_gst_periods_evaluated"] = frappe.utils.cint(prof.periods_evaluated)
+			frappe.db.set_value(dt, row["name"], updates, update_modified=False)
