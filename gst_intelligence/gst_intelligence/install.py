@@ -12,6 +12,7 @@ def after_migrate():
 	ensure_party_custom_fields()
 	ensure_transaction_custom_fields()
 	ensure_default_provider_and_settings()
+	frappe.clear_cache()
 
 
 def ensure_party_custom_fields():
