@@ -583,3 +583,34 @@ def ensure_purchase_receipt_price_privacy():
                     "select": 1,
                 }
             ).insert(ignore_permissions=True)
+
+    # Link-only select (no full read) for supporting Purchase Receipt defaults without exposing pricing/accounting docs
+    for select_dt in (
+        "Price List",
+        "Cost Center",
+        "Tax Category",
+        "Terms and Conditions",
+        "Supplier Group",
+        "Purchase Taxes and Charges Template",
+    ):
+        _sync_standard_docperms(select_dt)
+        existing_sel_perm = frappe.db.get_value(
+            "Custom DocPerm",
+            {"parent": select_dt, "role": "Clothing Warehouse Manager", "permlevel": 0},
+            "name",
+        )
+        if existing_sel_perm:
+            frappe.db.set_value("Custom DocPerm", existing_sel_perm, {"select": 1})
+        elif frappe.db.exists("Role", "Clothing Warehouse Manager"):
+            frappe.get_doc(
+                {
+                    "doctype": "Custom DocPerm",
+                    "parent": select_dt,
+                    "parenttype": "DocType",
+                    "parentfield": "permissions",
+                    "role": "Clothing Warehouse Manager",
+                    "permlevel": 0,
+                    "select": 1,
+                    "read": 0,
+                }
+            ).insert(ignore_permissions=True)
