@@ -7,7 +7,7 @@ app_description = "Wholesale apparel sales, interactive catalogue, draft orderin
 app_email = "team@clothing-erp.invalid"
 app_license = "mit"
 app_logo_url = "/assets/sales_erp/images/sales_erp_logo.svg"
-app_home = "/desk/sales-erp"
+app_home = "/desk/sales-home"
 
 required_apps = ["erpnext", "insights", "india_compliance"]
 

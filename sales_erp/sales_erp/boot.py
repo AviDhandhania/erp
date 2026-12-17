@@ -277,7 +277,7 @@ def restrict_sales_app_visibility(bootinfo):
 
         if bootinfo.get("module_sidebars"):
             bootinfo["module_sidebars"] = {
-                m: v for m, v in bootinfo["module_sidebars"].items() if m == "Sales ERP"
+                m: v for m, v in bootinfo["module_sidebars"].items() if v.get("app") == "sales_erp" or m == "Sales ERP"
             }
             if "Sales ERP" in bootinfo["module_sidebars"]:
                 s_sidebar = bootinfo["module_sidebars"]["Sales ERP"]

@@ -2,7 +2,7 @@
  "name": "Warehouse ERP",
  "app": "warehouse_erp",
  "charts": [],
- "content": "[{\"id\": \"whcard001\", \"type\": \"card\", \"data\": {\"card_name\": \"Fulfillment Tasks\", \"col\": 4}}, {\"id\": \"whcard002\", \"type\": \"card\", \"data\": {\"card_name\": \"Stock & Packages\", \"col\": 4}}, {\"id\": \"whcard003\", \"type\": \"card\", \"data\": {\"card_name\": \"Warehouse Administration\", \"col\": 4}}]",
+ "content": "[{\"id\": \"whcard001\", \"type\": \"card\", \"data\": {\"card_name\": \"Fulfillment Tasks\", \"col\": 4}}, {\"id\": \"whcard002\", \"type\": \"card\", \"data\": {\"card_name\": \"Stock & Packages\", \"col\": 4}}, {\"id\": \"whcard003\", \"type\": \"card\", \"data\": {\"card_name\": \"Warehouse Administration\", \"col\": 4}}, {\"id\": \"whcard004\", \"type\": \"card\", \"data\": {\"card_name\": \"Barcodes & Labels\", \"col\": 4}}]",
  "creation": "2026-11-07 15:45:00.000000",
  "custom_blocks": [],
  "docstatus": 0,
@@ -39,6 +39,21 @@
   {
    "label": "Return Quarantine",
    "link_to": "Return Quarantine",
+   "type": "DocType"
+  },
+  {
+   "label": "Barcode Management",
+   "link_to": "barcode-management",
+   "type": "Page"
+  },
+  {
+   "label": "Barcode Registry",
+   "link_to": "Barcode Registry",
+   "type": "DocType"
+  },
+  {
+   "label": "Barcode Settings",
+   "link_to": "Barcode Settings",
    "type": "DocType"
   }
  ],
@@ -125,6 +140,64 @@
    "label": "Warehouses",
    "link_count": 0,
    "link_to": "Warehouse",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Barcodes & Labels",
+   "link_count": 5,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Barcode Management",
+   "link_count": 0,
+   "link_to": "barcode-management",
+   "link_type": "Page",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Barcode Registry",
+   "link_count": 0,
+   "link_to": "Barcode Registry",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Barcode Label Template",
+   "link_count": 0,
+   "link_to": "Barcode Label Template",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Barcode Settings",
+   "link_count": 0,
+   "link_to": "Barcode Settings",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Barcode Audit Log",
+   "link_count": 0,
+   "link_to": "Barcode Audit Log",
    "link_type": "DocType",
    "onboard": 0,
    "type": "Link"

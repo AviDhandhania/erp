@@ -1,0 +1,36 @@
+.bm-list-wrap .list-row-head .level-left,
+.bm-list-wrap .list-row .level-left {
+	flex: 1 1 auto;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+}
+
+.bm-list-wrap .list-row-head .level-right,
+.bm-list-wrap .list-row .level-right {
+	flex: 0 0 175px;
+	width: 175px;
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 4px;
+}
+
+.bm-list-wrap .list-row-col {
+	flex: 1 1 0;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	padding-right: 10px;
+}
+
+.bm-list-wrap .list-subject {
+	flex: 1.4 1 0;
+}
+
+.bm-list-wrap .bm-col-num {
+	flex: 0.7 1 0;
+	text-align: right;
+	justify-content: flex-end;
+}

@@ -1,0 +1,234 @@
+{
+ "actions": [],
+ "creation": "2026-12-10 15:50:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "generation_section",
+  "auto_generate_on_item_create",
+  "generate_on_purchase_receipt",
+  "track_variants_individually",
+  "enable_piece_serial_tracking",
+  "col_break_gen",
+  "barcode_symbology",
+  "numbering_strategy",
+  "barcode_prefix",
+  "next_sequence_number",
+  "gs1_company_prefix",
+  "label_dimensions_section",
+  "label_width_mm",
+  "label_height_mm",
+  "label_margin_mm",
+  "default_print_quantity",
+  "col_break_dim",
+  "hang_tag_width_mm",
+  "hang_tag_height_mm",
+  "default_packed_quantity_text",
+  "default_label_template",
+  "default_hang_tag_template",
+  "company_info_section",
+  "marketed_by_company",
+  "marketed_by_address",
+  "marketed_by_contact"
+ ],
+ "fields": [
+  {
+   "default": "1",
+   "fieldname": "auto_generate_on_item_create",
+   "fieldtype": "Check",
+   "label": "Auto-Generate Barcode on New Item/Variant"
+  },
+  {
+   "default": "1",
+   "fieldname": "generate_on_purchase_receipt",
+   "fieldtype": "Check",
+   "label": "Auto-Generate Missing Barcodes on Purchase Receipt"
+  },
+  {
+   "default": "1",
+   "description": "Generate a separate unique barcode for each sellable size/colour variant (recommended for retail stock tracking). Templates (has_variants=1) are skipped.",
+   "fieldname": "track_variants_individually",
+   "fieldtype": "Check",
+   "label": "Track Variants Individually"
+  },
+  {
+   "default": "0",
+   "description": "When enabled for serial-tracked items, also generate unique piece serials linked to the product barcode.",
+   "fieldname": "enable_piece_serial_tracking",
+   "fieldtype": "Check",
+   "label": "Enable Piece-Level Serial Tracking"
+  },
+  {
+   "fieldname": "col_break_gen",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Code 128",
+   "fieldname": "barcode_symbology",
+   "fieldtype": "Select",
+   "label": "Barcode Symbology",
+   "options": "Code 128\nEAN-13"
+  },
+  {
+   "default": "Sequential Numeric",
+   "fieldname": "numbering_strategy",
+   "fieldtype": "Select",
+   "label": "Numbering Strategy",
+   "options": "Sequential Numeric\nArticle-Variant SKU\nGS1 EAN-13 (Requires Prefix)"
+  },
+  {
+   "default": "CLB",
+   "description": "Prefix for Sequential Numeric Code 128 barcodes (e.g. CLB100001).",
+   "fieldname": "barcode_prefix",
+   "fieldtype": "Data",
+   "label": "Barcode Prefix"
+  },
+  {
+   "default": "100001",
+   "fieldname": "next_sequence_number",
+   "fieldtype": "Int",
+   "label": "Next Sequence Number"
+  },
+  {
+   "description": "Only enter an officially GS1-allocated numeric company prefix (7-9 digits) if using GS1 EAN-13.",
+   "fieldname": "gs1_company_prefix",
+   "fieldtype": "Data",
+   "label": "GS1 Company Prefix"
+  },
+  {
+   "fieldname": "generation_section",
+   "fieldtype": "Section Break",
+   "label": "Barcode Generation & Symbology"
+  },
+  {
+   "fieldname": "label_dimensions_section",
+   "fieldtype": "Section Break",
+   "label": "Label & Hang Tag Dimensions"
+  },
+  {
+   "default": "45",
+   "fieldname": "label_width_mm",
+   "fieldtype": "Float",
+   "label": "Inventory Label Width (mm)"
+  },
+  {
+   "default": "60",
+   "fieldname": "label_height_mm",
+   "fieldtype": "Float",
+   "label": "Inventory Label Height (mm)"
+  },
+  {
+   "default": "2",
+   "fieldname": "label_margin_mm",
+   "fieldtype": "Float",
+   "label": "Label Margin (mm)"
+  },
+  {
+   "default": "1",
+   "fieldname": "default_print_quantity",
+   "fieldtype": "Int",
+   "label": "Default Print Quantity"
+  },
+  {
+   "fieldname": "col_break_dim",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "45",
+   "fieldname": "hang_tag_width_mm",
+   "fieldtype": "Float",
+   "label": "Hang Tag Width (mm)"
+  },
+  {
+   "default": "60",
+   "fieldname": "hang_tag_height_mm",
+   "fieldtype": "Float",
+   "label": "Hang Tag Height (mm)"
+  },
+  {
+   "default": "1 PCS",
+   "fieldname": "default_packed_quantity_text",
+   "fieldtype": "Data",
+   "label": "Default Hang Tag Quantity Text"
+  },
+  {
+   "fieldname": "default_label_template",
+   "fieldtype": "Link",
+   "label": "Default Inventory Label Template",
+   "options": "Barcode Label Template"
+  },
+  {
+   "fieldname": "default_hang_tag_template",
+   "fieldtype": "Link",
+   "label": "Default Hang Tag Template",
+   "options": "Barcode Label Template"
+  },
+  {
+   "fieldname": "company_info_section",
+   "fieldtype": "Section Break",
+   "label": "Marketed By & Hang Tag Footer"
+  },
+  {
+   "fieldname": "marketed_by_company",
+   "fieldtype": "Data",
+   "label": "Marketed By / Company Name"
+  },
+  {
+   "fieldname": "marketed_by_address",
+   "fieldtype": "Small Text",
+   "label": "Marketed By Address"
+  },
+  {
+   "fieldname": "marketed_by_contact",
+   "fieldtype": "Small Text",
+   "label": "Customer Care / Contact Info (e.g. CONTACT NO & EMAIL ID)"
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-10 15:50:00.000000",
+ "modified_by": "Administrator",
+ "module": "Warehouse ERP",
+ "name": "Barcode Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Stock Manager",
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Stock User"
+  },
+  {
+   "role": "Clothing Warehouse Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "role": "Clothing Business Administrator",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "print": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

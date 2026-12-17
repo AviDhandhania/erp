@@ -1,0 +1,41 @@
+{
+ "app": "warehouse_erp",
+ "doctype": "Sidebar",
+ "header_icon": "sliders-duotone",
+ "module": "Warehouse ERP",
+ "name": "Warehouse Setup",
+ "standard": 1,
+ "title": "Warehouse Setup",
+ "items": [
+  {
+   "child": 0,
+   "collapsible": 1,
+   "hidden": 0,
+   "icon": "warehouse",
+   "indent": 0,
+   "is_default_module": 0,
+   "keep_closed": 0,
+   "label": "Warehouses",
+   "link_to": "Warehouse",
+   "link_type": "DocType",
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "child": 0,
+   "collapsible": 1,
+   "hidden": 0,
+   "icon": "map-pin",
+   "indent": 0,
+   "is_default_module": 0,
+   "keep_closed": 0,
+   "label": "Location Allocations",
+   "link_to": "Warehouse Location Allocation",
+   "link_type": "DocType",
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "type": "Link"
+  }
+ ]
+}

@@ -1,0 +1,41 @@
+{
+ "app": "sales_erp",
+ "doctype": "Dock",
+ "name": "sales_erp",
+ "standard": 1,
+ "user": "",
+ "items": [
+  {
+   "added": 0,
+   "hidden": 0,
+   "icon": "storefront-soft",
+   "link_to": "Sales ERP",
+   "link_type": "Sidebar",
+   "title": "Orders & Catalog"
+  },
+  {
+   "added": 0,
+   "hidden": 0,
+   "icon": "handshake-soft",
+   "link_to": "Field Sales",
+   "link_type": "Sidebar",
+   "title": "Field Sales"
+  },
+  {
+   "added": 0,
+   "hidden": 0,
+   "icon": "tag",
+   "link_to": "Sales Pricing",
+   "link_type": "Sidebar",
+   "title": "Pricing & Territories"
+  },
+  {
+   "added": 0,
+   "hidden": 0,
+   "icon": "sliders-soft",
+   "link_to": "Sales Setup",
+   "link_type": "Sidebar",
+   "title": "Setup"
+  }
+ ]
+}

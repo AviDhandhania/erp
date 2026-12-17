@@ -1,0 +1,41 @@
+{
+ "app": "warehouse_erp",
+ "doctype": "Dock",
+ "name": "warehouse_erp",
+ "standard": 1,
+ "user": "",
+ "items": [
+  {
+   "added": 0,
+   "hidden": 0,
+   "icon": "shelf-rack-soft",
+   "link_to": "Warehouse ERP",
+   "link_type": "Sidebar",
+   "title": "Fulfillment"
+  },
+  {
+   "added": 0,
+   "hidden": 0,
+   "icon": "barcode",
+   "link_to": "Warehouse Barcodes",
+   "link_type": "Sidebar",
+   "title": "Barcodes"
+  },
+  {
+   "added": 0,
+   "hidden": 0,
+   "icon": "arrow-left-right",
+   "link_to": "Warehouse Stock",
+   "link_type": "Sidebar",
+   "title": "Stock & Returns"
+  },
+  {
+   "added": 0,
+   "hidden": 0,
+   "icon": "sliders-soft",
+   "link_to": "Warehouse Setup",
+   "link_type": "Sidebar",
+   "title": "Setup"
+  }
+ ]
+}

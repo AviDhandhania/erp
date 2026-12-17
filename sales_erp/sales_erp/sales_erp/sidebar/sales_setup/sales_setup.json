@@ -1,0 +1,41 @@
+{
+ "app": "sales_erp",
+ "doctype": "Sidebar",
+ "header_icon": "sliders-duotone",
+ "module": "Sales ERP",
+ "name": "Sales Setup",
+ "standard": 1,
+ "title": "Sales Setup",
+ "items": [
+  {
+   "child": 0,
+   "collapsible": 1,
+   "hidden": 0,
+   "icon": "shield-check",
+   "indent": 0,
+   "is_default_module": 0,
+   "keep_closed": 0,
+   "label": "ASM Supervision",
+   "link_to": "ASM Supervision",
+   "link_type": "DocType",
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "child": 0,
+   "collapsible": 1,
+   "hidden": 0,
+   "icon": "sliders-horizontal",
+   "indent": 0,
+   "is_default_module": 0,
+   "keep_closed": 0,
+   "label": "Clothing Sales Settings",
+   "link_to": "Clothing Sales Settings",
+   "link_type": "DocType",
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "type": "Link"
+  }
+ ]
+}

@@ -180,7 +180,7 @@ def restrict_quality_app_visibility(bootinfo):
 
         if bootinfo.get("module_sidebars"):
             bootinfo["module_sidebars"] = {
-                m: v for m, v in bootinfo["module_sidebars"].items() if m == "Quality ERP"
+                m: v for m, v in bootinfo["module_sidebars"].items() if v.get("app") == "quality_erp" or m == "Quality ERP"
             }
             if "Quality ERP" in bootinfo["module_sidebars"]:
                 q_sidebar = bootinfo["module_sidebars"]["Quality ERP"]

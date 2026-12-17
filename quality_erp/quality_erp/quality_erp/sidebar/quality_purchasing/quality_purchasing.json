@@ -1,0 +1,41 @@
+{
+ "app": "quality_erp",
+ "doctype": "Sidebar",
+ "header_icon": "shopping-cart-duotone",
+ "module": "Quality ERP",
+ "name": "Quality Purchasing",
+ "standard": 1,
+ "title": "Quality Purchasing",
+ "items": [
+  {
+   "child": 0,
+   "collapsible": 1,
+   "hidden": 0,
+   "icon": "file-text",
+   "indent": 0,
+   "is_default_module": 0,
+   "keep_closed": 0,
+   "label": "Purchase Orders",
+   "link_to": "Purchase Order",
+   "link_type": "DocType",
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "child": 0,
+   "collapsible": 1,
+   "hidden": 0,
+   "icon": "building-2",
+   "indent": 0,
+   "is_default_module": 0,
+   "keep_closed": 0,
+   "label": "Suppliers",
+   "link_to": "Supplier",
+   "link_type": "DocType",
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "type": "Link"
+  }
+ ]
+}

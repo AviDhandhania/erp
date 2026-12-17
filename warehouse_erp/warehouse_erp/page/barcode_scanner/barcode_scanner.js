@@ -1,317 +1,270 @@
 // Copyright (c) 2026, Clothing ERP Contributors
 // For license information, please see license.txt
 
-frappe.pages["barcode_scanner"].on_page_load = function(wrapper) {
-    const page = frappe.ui.make_app_page({
-        parent: wrapper,
-        title: __("Barcode Scanner"),
-        single_column: true,
-    });
-
-    // Load ClothingScanner controller script if not already loaded
-    frappe.require("/assets/warehouse_erp/js/clothing_scanner.js", function() {
-        new BarcodeScannerPage(page);
-    });
+frappe.pages["barcode_scanner"].on_page_load = (wrapper) => {
+	const page = frappe.ui.make_app_page({
+		parent: wrapper,
+		title: __("Barcode Scanner"),
+		single_column: true,
+	});
+	$(wrapper).find(".layout-main-section").addClass("frappe-card");
+	frappe.require("/assets/warehouse_erp/js/clothing_scanner.js", () => {
+		new BarcodeScannerPage(page);
+	});
 };
 
 class BarcodeScannerPage {
-    constructor(page) {
-        this.page = page;
-        this.scanner = null;
-        this.history = [];
-        this.isCameraActive = false;
-        this.isTorchActive = false;
+	constructor(page) {
+		this.page = page;
+		this.scanner = null;
+		this.history = [];
+		this.isCameraActive = false;
+		this.isTorchActive = false;
+		this.context = "lookup";
 
-        this.render();
-        this.initScanner();
-    }
+		this.setup_actions();
+		this.setup_filters();
+		this.setup_dom();
+		this.bind();
+		this.init_scanner();
+	}
 
-    render() {
-        const html = `
-        <div class="barcode-scanner-container" id="scanner-view-container">
-            <div class="scanner-card">
-                <div class="scanner-controls">
-                    <div style="flex: 1; min-width: 220px;">
-                        <label style="font-size: 12px; font-weight: 600; margin-bottom: 4px; display: block;">${__("Operation Context")}</label>
-                        <select class="form-control" id="scanner-context-select">
-                            <option value="lookup" selected>${__("Item Lookup / Catalog Verification")}</option>
-                            <option value="picking">${__("Picking Verification")}</option>
-                            <option value="returns">${__("Customer Returns Intake")}</option>
-                            <option value="quality">${__("Quality Cycle / Inspection")}</option>
-                            <option value="location">${__("Warehouse Location Bin")}</option>
-                        </select>
-                    </div>
+	escape(v) {
+		return frappe.utils.escape_html(String(v ?? ""));
+	}
 
-                    <div style="display: flex; gap: 15px; align-items: center; margin-top: 15px;">
-                        <label style="font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
-                            <input type="checkbox" id="scanner-continuous-toggle">
-                            <span>${__("Continuous Scan Mode")}</span>
-                        </label>
-                        <label style="font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
-                            <input type="checkbox" id="scanner-sound-toggle" checked>
-                            <span>${__("Sound Feedback")}</span>
-                        </label>
-                    </div>
-                </div>
+	setup_actions() {
+		this.page.set_primary_action(__("Scan Barcode"), () => this.trigger_manual_scan(), "search");
+		this.page.set_secondary_action(__("Barcode Management"), () => frappe.set_route("barcode-management"));
+		this.page.add_inner_button(__("Toggle Camera"), () => this.toggle_camera(), __("Camera"));
+		this.page.add_inner_button(__("Clear History"), () => {
+			this.history = [];
+			this.render_history();
+		}, __("Actions"));
+	}
 
-                <!-- Camera Viewport (Optional) -->
-                <div id="camera-viewport-wrapper" style="display: none;">
-                    <div class="scanner-viewport-box">
-                        <video class="scanner-video" id="scanner-video-el"></video>
-                        <div class="scanner-viewfinder-overlay">
-                            <div class="scanner-laser-line"></div>
-                        </div>
-                    </div>
-                    <div style="text-align: center; margin-bottom: 15px;">
-                        <button class="btn btn-sm btn-default" id="toggle-torch-btn" style="margin-right: 8px;">
-                            <i class="fa fa-lightbulb-o"></i> ${__("Toggle Torch")}
-                        </button>
-                        <button class="btn btn-sm btn-danger" id="stop-camera-btn">
-                            <i class="fa fa-stop"></i> ${__("Stop Camera")}
-                        </button>
-                    </div>
-                </div>
+	setup_filters() {
+		const ctxField = this.page.add_field({
+			fieldname: "context",
+			fieldtype: "Select",
+			label: __("Operation Context"),
+			options: [
+				{ label: __("Item Lookup / Catalog Verification"), value: "lookup" },
+				{ label: __("Picking Verification"), value: "picking" },
+				{ label: __("Customer Returns Intake"), value: "returns" },
+				{ label: __("Quality Cycle / Inspection"), value: "quality" },
+				{ label: __("Warehouse Location Bin"), value: "location" },
+			],
+			default: "lookup",
+			change: () => {
+				this.context = ctxField.get_value() || "lookup";
+				if (this.scanner) this.scanner.options.operationContext = this.context;
+			},
+		});
 
-                <!-- Input & Action Bar -->
-                <div style="display: flex; gap: 10px; margin-bottom: 15px;">
-                    <div style="flex: 1; position: relative;">
-                        <input type="text"
-                               class="form-control barcode-scanner-input"
-                               id="manual-barcode-input"
-                               placeholder="${__("Scan with hardware gun or type barcode / SKU / serial...")}"
-                               autocomplete="off"
-                               aria-label="${__("Barcode Scan Input")}">
-                    </div>
-                    <button class="btn btn-primary" id="manual-scan-submit-btn">
-                        <i class="fa fa-barcode"></i> ${__("Submit Scan")}
-                    </button>
-                    <button class="btn btn-default" id="start-camera-btn">
-                        <i class="fa fa-camera"></i> ${__("Use Camera")}
-                    </button>
-                </div>
+		const contField = this.page.add_field({
+			fieldname: "continuous",
+			fieldtype: "Check",
+			label: __("Continuous Scan"),
+			change: () => {
+				if (this.scanner) this.scanner.options.continuousMode = !!contField.get_value();
+			},
+		});
 
-                <div id="scanner-active-result" style="display: none;"></div>
-            </div>
+		const soundField = this.page.add_field({
+			fieldname: "sound",
+			fieldtype: "Check",
+			label: __("Sound Feedback"),
+			default: 1,
+			change: () => {
+				if (this.scanner) this.scanner.options.soundEnabled = !!soundField.get_value();
+			},
+		});
+	}
 
-            <!-- Scan History Timeline -->
-            <div class="scanner-card">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                    <h5 style="margin: 0; font-weight: 600;">${__("Recent Scans")}</h5>
-                    <button class="btn btn-xs btn-default" id="clear-history-btn">${__("Clear History")}</button>
-                </div>
-                <div style="overflow-x: auto;">
-                    <table class="scan-history-table">
-                        <thead>
-                            <tr>
-                                <th>${__("Time")}</th>
-                                <th>${__("Barcode Text")}</th>
-                                <th>${__("Namespace")}</th>
-                                <th>${__("Status")}</th>
-                                <th>${__("Result / Description")}</th>
-                            </tr>
-                        </thead>
-                        <tbody id="scan-history-tbody">
-                            <tr><td colspan="5" class="text-muted text-center" style="padding: 15px;">${__("No barcodes scanned yet.")}</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-        `;
+	setup_dom() {
+		this.page.main.find(".frappe-list").remove();
+		this.page.main.append(`
+			<div class="frappe-list bs-list-wrap">
+				<div class="bs-scan-row">
+					<input type="search" class="form-control" id="manual-barcode-input"
+						placeholder="${__("Scan with USB/Bluetooth scanner or type barcode and press Enter...")}"
+						autocomplete="off" autofocus>
+					<button type="button" class="btn btn-primary btn-sm" id="manual-scan-btn">${__("Lookup")}</button>
+					<button type="button" class="btn btn-default btn-sm" id="camera-toggle-btn">${__("Camera")}</button>
+				</div>
+				<div id="camera-viewport-wrapper" class="bs-camera-wrap" style="display:none;">
+					<div class="bs-video-box"><video id="scanner-video-el"></video></div>
+					<button type="button" class="btn btn-default btn-xs" id="toggle-torch-btn">${__("Toggle Torch")}</button>
+					<button type="button" class="btn btn-danger btn-xs" id="stop-camera-btn">${__("Stop Camera")}</button>
+				</div>
+				<div id="scan-result-box" class="bs-result-box" style="display:none;"></div>
+				<div class="result">
+					<header class="level list-row-head text-muted">
+						<div class="level-left list-header-subject">
+							<div class="list-row-col ellipsis list-subject level"><span>${__("Barcode")}</span></div>
+							<div class="list-row-col ellipsis hidden-xs"><span>${__("Item Code")}</span></div>
+							<div class="list-row-col ellipsis hidden-xs"><span>${__("Item Name")}</span></div>
+							<div class="list-row-col ellipsis hidden-xs"><span>${__("Time")}</span></div>
+							<div class="list-row-col ellipsis bs-col-num hidden-xs"><span>${__("Stock")}</span></div>
+						</div>
+						<div class="level-right">
+							<span class="list-count" id="bs-history-count">0 of 0</span>
+						</div>
+					</header>
+					<div class="frappe-list-rows" id="scan-history-rows">
+						<div class="no-result text-muted flex justify-center align-center" style="padding: 40px;">
+							${__("No scans recorded in this session yet.")}
+						</div>
+					</div>
+				</div>
+			</div>
+		`);
+		this.$root = this.page.main.find(".bs-list-wrap");
+	}
 
-        this.page.main.html(html);
-        this.bindEvents();
-    }
+	bind() {
+		this.$root.find("#manual-scan-btn").on("click", () => this.trigger_manual_scan());
+		this.$root.find("#manual-barcode-input").on("keypress", (e) => {
+			if (e.which === 13) {
+				e.preventDefault();
+				this.trigger_manual_scan();
+			}
+		});
+		this.$root.find("#camera-toggle-btn").on("click", () => this.toggle_camera());
+		this.$root.find("#stop-camera-btn").on("click", () => this.stop_camera());
+		this.$root.find("#toggle-torch-btn").on("click", () => this.toggle_torch());
+		setTimeout(() => this.$root.find("#manual-barcode-input").focus(), 100);
+	}
 
-    initScanner() {
-        const container = document.getElementById("scanner-view-container");
-        this.scanner = new ClothingScanner({
-            targetContainer: container,
-            soundEnabled: true,
-            continuousMode: false,
-            operationContext: "lookup",
-            onScan: (res) => this.onScanCompleted(res),
-        });
+	init_scanner() {
+		if (typeof ClothingScanner === "undefined") return;
+		this.scanner = new ClothingScanner({
+			operationContext: this.context,
+			continuousMode: false,
+			soundEnabled: true,
+			onScan: (rawText) => this.handle_scan(rawText),
+		});
+	}
 
-        // Set focus to the barcode input field
-        setTimeout(() => {
-            const input = document.getElementById("manual-barcode-input");
-            if (input) input.focus();
-        }, 200);
-    }
+	trigger_manual_scan() {
+		const $input = this.$root.find("#manual-barcode-input");
+		const val = ($input.val() || "").trim();
+		if (!val) return;
+		$input.val("");
+		this.handle_scan(val);
+		$input.focus();
+	}
 
-    bindEvents() {
-        const contextSelect = document.getElementById("scanner-context-select");
-        if (contextSelect) {
-            contextSelect.addEventListener("change", (e) => {
-                if (this.scanner) {
-                    this.scanner.options.operationContext = e.target.value;
-                }
-            });
-        }
+	async handle_scan(rawText) {
+		const $box = this.$root.find("#scan-result-box").show();
+		$box.html(`<div class="text-muted">${__("Looking up barcode...")}</div>`);
+		const { message: res } = await frappe.call({
+			method: "warehouse_erp.barcode_scanning.scan_barcode",
+			args: { barcode_text: rawText },
+		});
+		if (!res || !res.found) {
+			if (this.scanner) this.scanner.playErrorTone();
+			$box.html(`<div class="alert alert-warning" style="margin:0;">${this.escape(res?.message || __("Barcode not found"))}</div>`);
+			return;
+		}
+		if (this.scanner) this.scanner.playSuccessTone();
+		this.history.unshift({
+			time: frappe.datetime.now_time(),
+			barcode: res.barcode,
+			item_code: res.item_code,
+			item_name: res.item_name,
+			qty: res.total_stock_qty,
+		});
+		this.history = this.history.slice(0, 20);
+		this.render_result(res);
+		this.render_history();
+	}
 
-        const continuousToggle = document.getElementById("scanner-continuous-toggle");
-        if (continuousToggle) {
-            continuousToggle.addEventListener("change", (e) => {
-                if (this.scanner) {
-                    this.scanner.options.continuousMode = e.target.checked;
-                }
-            });
-        }
+	render_result(p) {
+		const wh = (p.warehouse_stock || [])
+			.map((b) => `<span class="indicator-pill blue" style="margin-right:4px;">${this.escape(b.warehouse)}: ${flt(b.actual_qty)}</span>`)
+			.join("") || `<span class="text-muted">${__("No stock on hand")}</span>`;
 
-        const soundToggle = document.getElementById("scanner-sound-toggle");
-        if (soundToggle) {
-            soundToggle.addEventListener("change", (e) => {
-                if (this.scanner) {
-                    this.scanner.options.soundEnabled = e.target.checked;
-                }
-            });
-        }
+		this.$root.find("#scan-result-box").html(`
+			<div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; align-items:flex-start;">
+				<div>
+					<h4 style="margin:0 0 4px;">
+						<a href="/desk/item/${encodeURIComponent(p.item_code)}">${this.escape(p.item_name)}</a>
+						<small class="text-muted">(${this.escape(p.item_code)})</small>
+					</h4>
+					<div style="font-size:12.5px; margin-bottom:6px;">
+						<code>${this.escape(p.barcode)}</code> (${this.escape(p.barcode_type)}) &middot;
+						${__("Article")}: <b>${this.escape(p.article_number || "-")}</b> &middot;
+						${__("Size")}: <b>${this.escape(p.size || "-")}</b> &middot;
+						${__("Colour")}: <b>${this.escape(p.colour || "-")}</b> &middot;
+						${__("MRP")}: <b>${format_currency(p.mrp || 0)}</b>
+					</div>
+					<div>${wh}</div>
+				</div>
+				<div style="display:flex; gap:4px;">
+					<a class="btn btn-default btn-xs" target="_blank" href="/api/method/warehouse_erp.barcode_printing.render_labels_html?item_code=${encodeURIComponent(p.item_code)}&barcode=${encodeURIComponent(p.barcode)}&layout_type=Inventory%20Label&auto_print=1">${__("45x60 Label")}</a>
+					<a class="btn btn-default btn-xs" target="_blank" href="/api/method/warehouse_erp.barcode_printing.render_labels_html?item_code=${encodeURIComponent(p.item_code)}&barcode=${encodeURIComponent(p.barcode)}&layout_type=Clothing%20Hang%20Tag&auto_print=1">${__("Hang Tag")}</a>
+					<button type="button" class="btn btn-primary btn-xs" onclick="frappe.set_route('barcode-management', {barcode: '${this.escape(p.barcode)}'})">${__("History")}</button>
+				</div>
+			</div>
+		`);
+	}
 
-        const manualInput = document.getElementById("manual-barcode-input");
-        const submitBtn = document.getElementById("manual-scan-submit-btn");
+	render_history() {
+		const $rows = this.$root.find("#scan-history-rows");
+		this.$root.find("#bs-history-count").text(__("{0} of {0}", [this.history.length]));
+		if (!this.history.length) {
+			$rows.html(`<div class="no-result text-muted flex justify-center align-center" style="padding: 40px;">${__("No scans recorded in this session yet.")}</div>`);
+			return;
+		}
+		$rows.html(
+			this.history.map((h) => `
+				<div class="list-row-container" tabindex="1">
+					<div class="level list-row">
+						<div class="level-left ellipsis">
+							<div class="list-row-col ellipsis list-subject level">
+								<span class="level-item bold ellipsis"><code>${this.escape(h.barcode)}</code></span>
+							</div>
+							<div class="list-row-col ellipsis hidden-xs">
+								<a href="/desk/item/${encodeURIComponent(h.item_code)}">${this.escape(h.item_code)}</a>
+							</div>
+							<div class="list-row-col ellipsis hidden-xs"><span>${this.escape(h.item_name)}</span></div>
+							<div class="list-row-col ellipsis hidden-xs"><span>${this.escape(h.time)}</span></div>
+							<div class="list-row-col ellipsis bs-col-num hidden-xs"><span>${flt(h.qty)}</span></div>
+						</div>
+					</div>
+				</div>
+			`).join("")
+		);
+	}
 
-        const submitManual = () => {
-            const val = manualInput.value.trim();
-            if (val && this.scanner) {
-                this.scanner.processScan(val, "manual");
-                manualInput.value = "";
-                manualInput.focus();
-            }
-        };
+	toggle_camera() {
+		if (this.isCameraActive) this.stop_camera();
+		else this.start_camera();
+	}
 
-        if (submitBtn) {
-            submitBtn.addEventListener("click", submitManual);
-        }
-        if (manualInput) {
-            manualInput.addEventListener("keydown", (e) => {
-                if (e.key === "Enter") {
-                    e.preventDefault();
-                    submitManual();
-                }
-            });
-        }
+	start_camera() {
+		const $wrap = this.$root.find("#camera-viewport-wrapper");
+		const videoEl = this.$root.find("#scanner-video-el")[0];
+		if (!this.scanner || !videoEl) return;
+		$wrap.show();
+		this.isCameraActive = true;
+		this.scanner.startCamera(videoEl).catch(() => {
+			this.stop_camera();
+			frappe.msgprint(__("Could not access camera."));
+		});
+	}
 
-        // Camera handlers
-        const startCameraBtn = document.getElementById("start-camera-btn");
-        const stopCameraBtn = document.getElementById("stop-camera-btn");
-        const toggleTorchBtn = document.getElementById("toggle-torch-btn");
-        const cameraWrapper = document.getElementById("camera-viewport-wrapper");
-        const videoEl = document.getElementById("scanner-video-el");
+	stop_camera() {
+		this.$root.find("#camera-viewport-wrapper").hide();
+		this.isCameraActive = false;
+		if (this.scanner) this.scanner.stopCamera();
+	}
 
-        if (startCameraBtn) {
-            startCameraBtn.addEventListener("click", async () => {
-                try {
-                    cameraWrapper.style.display = "block";
-                    await this.scanner.startCamera(videoEl);
-                    this.isCameraActive = true;
-                    startCameraBtn.style.display = "none";
-                } catch (err) {
-                    frappe.msgprint({
-                        title: __("Camera Error"),
-                        message: __(err.message || "Could not access camera."),
-                        indicator: "red",
-                    });
-                    cameraWrapper.style.display = "none";
-                }
-            });
-        }
-
-        if (stopCameraBtn) {
-            stopCameraBtn.addEventListener("click", () => {
-                if (this.scanner) this.scanner.stopCamera();
-                cameraWrapper.style.display = "none";
-                if (startCameraBtn) startCameraBtn.style.display = "inline-block";
-                this.isCameraActive = false;
-            });
-        }
-
-        if (toggleTorchBtn) {
-            toggleTorchBtn.addEventListener("click", async () => {
-                this.isTorchActive = !this.isTorchActive;
-                await this.scanner.toggleTorch(this.isTorchActive);
-            });
-        }
-
-        const clearBtn = document.getElementById("clear-history-btn");
-        if (clearBtn) {
-            clearBtn.addEventListener("click", () => {
-                this.history = [];
-                this.renderHistory();
-            });
-        }
-    }
-
-    onScanCompleted(res) {
-        const resultBox = document.getElementById("scanner-active-result");
-        if (!resultBox) return;
-
-        resultBox.style.display = "block";
-        const feedback = res.feedback || {};
-        const isSuccess = res.success;
-        const statusClass = isSuccess ? "" : (feedback.status === "warning" ? "warning" : "error");
-
-        resultBox.className = `scanner-result-box ${statusClass}`;
-
-        let detailsHtml = "";
-        if (isSuccess && res.details) {
-            detailsHtml = `<div style="font-size: 12px; margin-top: 6px; color: #444;">`;
-            for (let [k, v] of Object.entries(res.details)) {
-                if (v !== null && v !== undefined && k !== "barcode") {
-                    const cleanK = frappe.model.unscrub(k);
-                    detailsHtml += `<span style="margin-right: 15px;"><strong>${cleanK}:</strong> ${frappe.utils.escape_html(String(v))}</span>`;
-                }
-            }
-            detailsHtml += `</div>`;
-        }
-
-        resultBox.html(`
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-                <strong>${frappe.utils.escape_html(feedback.message || res.message || "Scan processed")}</strong>
-                <span class="scan-badge ${feedback.color || (isSuccess ? "green" : "red")}">${frappe.utils.escape_html(res.namespace || "unknown")}</span>
-            </div>
-            ${detailsHtml}
-        `);
-
-        // Add to history
-        this.history.unshift({
-            time: frappe.datetime.now_time(),
-            text: res.scan_text,
-            namespace: res.namespace || "unknown",
-            success: isSuccess,
-            message: feedback.message || res.message || "",
-            color: feedback.color || (isSuccess ? "green" : "red"),
-        });
-
-        if (this.history.length > 50) {
-            this.history.pop();
-        }
-
-        this.renderHistory();
-    }
-
-    renderHistory() {
-        const tbody = document.getElementById("scan-history-tbody");
-        if (!tbody) return;
-
-        if (this.history.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="5" class="text-muted text-center" style="padding: 15px;">${__("No barcodes scanned yet.")}</td></tr>`;
-            return;
-        }
-
-        let html = "";
-        for (let row of this.history) {
-            const badgeClass = row.color === "green" ? "green" : (row.color === "amber" ? "amber" : "red");
-            html += `
-            <tr>
-                <td style="color: #666;">${frappe.utils.escape_html(row.time)}</td>
-                <td><strong>${frappe.utils.escape_html(row.text)}</strong></td>
-                <td><code>${frappe.utils.escape_html(row.namespace)}</code></td>
-                <td><span class="scan-badge ${badgeClass}">${row.success ? __("Success") : __("Failed")}</span></td>
-                <td>${frappe.utils.escape_html(row.message)}</td>
-            </tr>
-            `;
-        }
-        tbody.innerHTML = html;
-    }
+	toggle_torch() {
+		if (!this.scanner) return;
+		this.isTorchActive = !this.isTorchActive;
+		this.scanner.toggleTorch(this.isTorchActive);
+	}
 }

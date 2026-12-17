@@ -1,0 +1,33 @@
+{
+ "app": "quality_erp",
+ "doctype": "Dock",
+ "name": "quality_erp",
+ "standard": 1,
+ "user": "",
+ "items": [
+  {
+   "added": 0,
+   "hidden": 0,
+   "icon": "quality-seal-soft",
+   "link_to": "Quality ERP",
+   "link_type": "Sidebar",
+   "title": "Quality"
+  },
+  {
+   "added": 0,
+   "hidden": 0,
+   "icon": "shopping-cart-soft",
+   "link_to": "Quality Purchasing",
+   "link_type": "Sidebar",
+   "title": "Purchasing"
+  },
+  {
+   "added": 0,
+   "hidden": 0,
+   "icon": "shield-alert",
+   "link_to": "Quality Returns",
+   "link_type": "Sidebar",
+   "title": "Returns & Stock"
+  }
+ ]
+}

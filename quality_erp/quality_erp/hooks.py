@@ -7,7 +7,7 @@ app_description = "Supplier quality inspection cycle, return quarantine, and ref
 app_email = "team@clothing-erp.invalid"
 app_license = "mit"
 app_logo_url = "/assets/quality_erp/images/quality_erp_logo.svg"
-app_home = "/desk/quality-erp"
+app_home = "/desk/quality-home"
 
 required_apps = ["erpnext"]
 

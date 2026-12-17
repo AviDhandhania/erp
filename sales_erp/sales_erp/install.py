@@ -435,8 +435,51 @@ def ensure_sales_operational_permissions_and_filters():
             })
 
 
+def grant_admin_privileges_to_business_admin():
+    """Grant full Administrator-equivalent roles and permissions to Clothing Business Administrator."""
+    admin_roles = [
+        "System Manager",
+        "Accounts Manager",
+        "Stock Manager",
+        "Sales Manager",
+        "Sales Master Manager",
+        "Purchase Manager",
+        "Purchase Master Manager",
+        "Item Manager",
+        "Quality Manager",
+        "Delivery Manager",
+        "Workspace Manager",
+        "Report Manager",
+        "Dashboard Manager",
+        "Insights Admin",
+        "Insights User",
+        "HR Manager",
+        "Website Manager",
+        "Script Manager",
+    ]
+    users = frappe.get_all(
+        "Has Role",
+        filters={"role": ROLE_BUSINESS_ADMIN, "parenttype": "User"},
+        pluck="parent",
+    )
+    for username in set(users):
+        if username == "Administrator" or not frappe.db.exists("User", username):
+            continue
+        user_doc = frappe.get_doc("User", username)
+        existing = {r.role for r in user_doc.roles}
+        added = False
+        for role in admin_roles:
+            if role not in existing and frappe.db.exists("Role", role):
+                user_doc.append("roles", {"role": role})
+                added = True
+        if added:
+            user_doc.flags.ignore_permissions = True
+            user_doc.save(ignore_permissions=True)
+
+
 def after_migrate():
     ensure_module_app_mapped()
     after_install()
     ensure_sales_erp_sidebar()
     ensure_sales_operational_permissions_and_filters()
+    grant_admin_privileges_to_business_admin()

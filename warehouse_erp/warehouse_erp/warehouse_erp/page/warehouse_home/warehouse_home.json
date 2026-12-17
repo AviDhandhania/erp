@@ -1,0 +1,34 @@
+{
+ "content": null,
+ "creation": "2026-12-13 18:35:00.000000",
+ "docstatus": 0,
+ "doctype": "Page",
+ "idx": 0,
+ "modified": "2026-12-13 18:35:00.000000",
+ "modified_by": "Administrator",
+ "module": "Warehouse ERP",
+ "name": "warehouse-home",
+ "owner": "Administrator",
+ "page_name": "warehouse-home",
+ "roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "Clothing Business Administrator"
+  },
+  {
+   "role": "Clothing Warehouse Manager"
+  },
+  {
+   "role": "Stock Manager"
+  },
+  {
+   "role": "Stock User"
+  }
+ ],
+ "standard": "Yes",
+ "style": null,
+ "system_page": 0,
+ "title": "Warehouse Home"
+}

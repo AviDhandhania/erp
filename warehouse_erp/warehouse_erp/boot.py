@@ -180,7 +180,7 @@ def restrict_warehouse_app_visibility(bootinfo):
 
         if bootinfo.get("module_sidebars"):
             bootinfo["module_sidebars"] = {
-                m: v for m, v in bootinfo["module_sidebars"].items() if m == "Warehouse ERP"
+                m: v for m, v in bootinfo["module_sidebars"].items() if v.get("app") == "warehouse_erp" or m == "Warehouse ERP"
             }
             if "Warehouse ERP" in bootinfo["module_sidebars"]:
                 w_sidebar = bootinfo["module_sidebars"]["Warehouse ERP"]
