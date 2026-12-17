@@ -476,7 +476,12 @@ def ensure_purchase_receipt_price_privacy():
         "billed_amt",
     )
 
-    for dt, fields in (("Purchase Receipt", pr_fields), ("Purchase Receipt Item", pri_fields)):
+    for dt, fields in (
+        ("Purchase Receipt", pr_fields),
+        ("Purchase Receipt Item", pri_fields),
+        ("Purchase Order", pr_fields + ("advance_paid",)),
+        ("Purchase Order Item", pri_fields),
+    ):
         meta = frappe.get_meta(dt)
         for fieldname in fields:
             if not meta.has_field(fieldname):
@@ -551,7 +556,7 @@ def ensure_purchase_receipt_price_privacy():
     non_admin_p1 = frappe.get_all(
         "Custom DocPerm",
         filters={
-            "parent": "Purchase Receipt",
+            "parent": ["in", ["Purchase Receipt", "Purchase Order"]],
             "permlevel": 1,
             "role": ["not in", ["System Manager", "Clothing Business Administrator"]],
         },
@@ -559,6 +564,50 @@ def ensure_purchase_receipt_price_privacy():
     )
     for name in non_admin_p1:
         frappe.delete_doc("Custom DocPerm", name, ignore_permissions=True)
+
+    # Allow Warehouse Manager read/select on Purchase Order (with permlevel 1 prices hidden) for Get Items From -> PO
+    _sync_standard_docperms("Purchase Order")
+    po_p0 = frappe.db.get_value(
+        "Custom DocPerm",
+        {"parent": "Purchase Order", "role": "Clothing Warehouse Manager", "permlevel": 0},
+        "name",
+    )
+    if po_p0:
+        frappe.db.set_value("Custom DocPerm", po_p0, {"read": 1, "select": 1})
+    elif frappe.db.exists("Role", "Clothing Warehouse Manager"):
+        frappe.get_doc(
+            {
+                "doctype": "Custom DocPerm",
+                "parent": "Purchase Order",
+                "parenttype": "DocType",
+                "parentfield": "permissions",
+                "role": "Clothing Warehouse Manager",
+                "permlevel": 0,
+                "read": 1,
+                "select": 1,
+            }
+        ).insert(ignore_permissions=True)
+
+    for admin_role in ("System Manager", "Clothing Business Administrator"):
+        if not frappe.db.exists("Role", admin_role):
+            continue
+        if not frappe.db.get_value(
+            "Custom DocPerm",
+            {"parent": "Purchase Order", "role": admin_role, "permlevel": 1},
+            "name",
+        ):
+            frappe.get_doc(
+                {
+                    "doctype": "Custom DocPerm",
+                    "parent": "Purchase Order",
+                    "parenttype": "DocType",
+                    "parentfield": "permissions",
+                    "role": admin_role,
+                    "permlevel": 1,
+                    "read": 1,
+                    "write": 1,
+                }
+            ).insert(ignore_permissions=True)
 
     # Warehouse Manager needs read/select on Supplier & Company to create/validate Purchase Receipts
     for link_dt in ("Supplier", "Company"):
