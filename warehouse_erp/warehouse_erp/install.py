@@ -559,3 +559,27 @@ def ensure_purchase_receipt_price_privacy():
     )
     for name in non_admin_p1:
         frappe.delete_doc("Custom DocPerm", name, ignore_permissions=True)
+
+    # Warehouse Manager needs read/select on Supplier & Company to create/validate Purchase Receipts
+    for link_dt in ("Supplier", "Company"):
+        _sync_standard_docperms(link_dt)
+        existing_link_perm = frappe.db.get_value(
+            "Custom DocPerm",
+            {"parent": link_dt, "role": "Clothing Warehouse Manager", "permlevel": 0},
+            "name",
+        )
+        if existing_link_perm:
+            frappe.db.set_value("Custom DocPerm", existing_link_perm, {"read": 1, "select": 1})
+        elif frappe.db.exists("Role", "Clothing Warehouse Manager"):
+            frappe.get_doc(
+                {
+                    "doctype": "Custom DocPerm",
+                    "parent": link_dt,
+                    "parenttype": "DocType",
+                    "parentfield": "permissions",
+                    "role": "Clothing Warehouse Manager",
+                    "permlevel": 0,
+                    "read": 1,
+                    "select": 1,
+                }
+            ).insert(ignore_permissions=True)
