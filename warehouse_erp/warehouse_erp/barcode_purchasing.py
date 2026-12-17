@@ -34,6 +34,10 @@ def on_purchase_receipt_validate(doc, method=None):
     auto_gen = cint(settings.generate_on_purchase_receipt)
 
     for row in doc.get("items") or []:
+        if row.get("purchase_order_item"):
+            po_qty = frappe.db.get_value("Purchase Order Item", row.purchase_order_item, "qty")
+            if po_qty is not None:
+                row.custom_ordered_qty = flt(po_qty)
         if not row.item_code:
             continue
         item_doc = frappe.get_doc("Item", row.item_code)
@@ -57,6 +61,10 @@ def on_purchase_receipt_validate(doc, method=None):
 def on_purchase_receipt_submit(doc, method=None):
     """Link supplier, Purchase Receipt, rate, and serials to Barcode Registry."""
     for row in doc.get("items") or []:
+        if row.get("purchase_order_item"):
+            po_qty = frappe.db.get_value("Purchase Order Item", row.purchase_order_item, "qty")
+            if po_qty is not None:
+                row.custom_ordered_qty = flt(po_qty)
         if not row.item_code:
             continue
         barcode = row.get("custom_barcode") or frappe.db.get_value(
@@ -93,6 +101,10 @@ def on_purchase_receipt_submit(doc, method=None):
 def on_purchase_invoice_submit(doc, method=None):
     """Link supplier and Purchase Invoice to Barcode Registry."""
     for row in doc.get("items") or []:
+        if row.get("purchase_order_item"):
+            po_qty = frappe.db.get_value("Purchase Order Item", row.purchase_order_item, "qty")
+            if po_qty is not None:
+                row.custom_ordered_qty = flt(po_qty)
         if not row.item_code:
             continue
         barcode = row.get("custom_barcode") or frappe.db.get_value(

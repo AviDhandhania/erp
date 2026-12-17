@@ -614,3 +614,47 @@ def ensure_purchase_receipt_price_privacy():
                     "read": 0,
                 }
             ).insert(ignore_permissions=True)
+
+    # Read-only access to Settings Single DocTypes required by Purchase Receipt Desk controllers
+    for settings_dt in ("Buying Settings", "Stock Settings", "Accounts Settings", "GST Settings"):
+        if not frappe.db.exists("DocType", settings_dt):
+            continue
+        _sync_standard_docperms(settings_dt)
+        existing_set_perm = frappe.db.get_value(
+            "Custom DocPerm",
+            {"parent": settings_dt, "role": "Clothing Warehouse Manager", "permlevel": 0},
+            "name",
+        )
+        if existing_set_perm:
+            frappe.db.set_value("Custom DocPerm", existing_set_perm, {"read": 1})
+        elif frappe.db.exists("Role", "Clothing Warehouse Manager"):
+            frappe.get_doc(
+                {
+                    "doctype": "Custom DocPerm",
+                    "parent": settings_dt,
+                    "parenttype": "DocType",
+                    "parentfield": "permissions",
+                    "role": "Clothing Warehouse Manager",
+                    "permlevel": 0,
+                    "read": 1,
+                }
+            ).insert(ignore_permissions=True)
+
+    # Show Ordered Qty (PO) on Purchase Receipt Item so Warehouse can compare received vs bought qty
+    from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+    create_custom_fields(
+        {
+            "Purchase Receipt Item": [
+                {
+                    "fieldname": "custom_ordered_qty",
+                    "label": "Ordered Qty (PO)",
+                    "fieldtype": "Float",
+                    "insert_after": "qty",
+                    "read_only": 1,
+                    "in_list_view": 1,
+                }
+            ]
+        },
+        update=True,
+    )
