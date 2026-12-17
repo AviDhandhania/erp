@@ -7,7 +7,7 @@ app_description = "Warehouse fulfillment scanning, pick lists, dispatch, and sto
 app_email = "team@clothing-erp.invalid"
 app_license = "mit"
 app_logo_url = "/assets/warehouse_erp/images/warehouse_erp_logo.svg"
-app_home = "/desk/warehouse-erp"
+app_home = "/desk/warehouse-home"
 
 required_apps = ["erpnext"]
 
@@ -38,9 +38,18 @@ app_include_js = [
 ]
 
 doctype_js = {
+	"Item": "public/js/item_barcode.js",
 	"Pick List": "public/js/pick_list.js",
-	"Delivery Note": "public/js/delivery_note.js",
-	"Stock Entry": "public/js/stock_entry.js",
+	"Delivery Note": ["public/js/delivery_note.js", "public/js/barcode_scanner.js"],
+	"Stock Entry": ["public/js/stock_entry.js", "public/js/barcode_scanner.js"],
+	"Purchase Receipt": "public/js/barcode_scanner.js",
+	"Purchase Invoice": "public/js/barcode_scanner.js",
+	"Sales Invoice": "public/js/barcode_scanner.js",
+	"Stock Reconciliation": "public/js/barcode_scanner.js",
+}
+
+doctype_list_js = {
+	"Barcode Registry": "public/js/barcode_registry_list.js",
 }
 
 extend_bootinfo = "warehouse_erp.boot.restrict_warehouse_app_visibility"
@@ -54,6 +63,7 @@ has_permission = {
 	"Warehouse": "warehouse_erp.security.warehouse_has_permission",
 	"Pick List": "warehouse_erp.security.pick_list_has_permission",
 	"Delivery Note": "warehouse_erp.security.delivery_note_has_permission",
+	"Purchase Receipt": "warehouse_erp.security.purchase_receipt_has_permission",
 	"Delivery Handoff": "warehouse_erp.security.delivery_handoff_has_permission",
 	"Serial and Batch Bundle": "warehouse_erp.security.serial_batch_bundle_has_permission",
 }
@@ -62,10 +72,24 @@ permission_query_conditions = {
 	"Warehouse": "warehouse_erp.security.get_warehouse_conditions",
 	"Pick List": "warehouse_erp.security.get_pick_list_conditions",
 	"Delivery Note": "warehouse_erp.security.get_delivery_note_conditions",
+	"Purchase Receipt": "warehouse_erp.security.get_purchase_receipt_conditions",
 	"Delivery Handoff": "warehouse_erp.security.get_delivery_handoff_conditions",
 }
 
 doc_events = {
+	"Item": {
+		"validate": "warehouse_erp.barcode_generator.on_item_validate",
+		"after_insert": "warehouse_erp.barcode_generator.on_item_after_insert",
+		"on_update": "warehouse_erp.barcode_generator.on_item_update",
+		"on_trash": "warehouse_erp.barcode_generator.on_item_trash",
+	},
+	"Purchase Receipt": {
+		"validate": "warehouse_erp.barcode_purchasing.on_purchase_receipt_validate",
+		"on_submit": "warehouse_erp.barcode_purchasing.on_purchase_receipt_submit",
+	},
+	"Purchase Invoice": {
+		"on_submit": "warehouse_erp.barcode_purchasing.on_purchase_invoice_submit",
+	},
 	"Delivery Note": {
 		"before_insert": "warehouse_erp.returns.set_return_quarantine_warehouse",
 		"on_submit": "warehouse_erp.returns.on_return_delivery_note_submit",

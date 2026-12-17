@@ -309,6 +309,54 @@ def get_delivery_note_conditions(user=None):
     )
 
 
+def purchase_receipt_has_permission(doc, ptype="read", user=None, **kwargs):
+    """Restrict Purchase Receipt access for Warehouse Managers to their assigned target warehouse(s)."""
+    user = get_current_user(user)
+    if is_warehouse_admin(user):
+        return True
+    if not is_warehouse_manager(user):
+        return False
+    allowed = assigned_warehouses(user)
+    if not allowed:
+        return False
+    if doc is None:
+        return True
+    doc_obj = frappe.get_doc("Purchase Receipt", doc) if isinstance(doc, str) else doc
+    set_wh = doc_obj.get("set_warehouse") if isinstance(doc_obj, dict) else getattr(doc_obj, "set_warehouse", None)
+    if set_wh and set_wh not in allowed:
+        return False
+    items = doc_obj.get("items") if isinstance(doc_obj, dict) else getattr(doc_obj, "items", [])
+    for item in (items or []):
+        wh = item.get("warehouse") if isinstance(item, dict) else getattr(item, "warehouse", None)
+        if wh and wh not in allowed:
+            return False
+    if ptype != "create" and not set_wh:
+        item_whs = [
+            (item.get("warehouse") if isinstance(item, dict) else getattr(item, "warehouse", None))
+            for item in (items or [])
+        ]
+        if not any(wh in allowed for wh in item_whs if wh):
+            return False
+    return True
+
+
+def get_purchase_receipt_conditions(user=None):
+    user = get_current_user(user)
+    if is_warehouse_admin(user):
+        return ""
+    if not is_warehouse_manager(user):
+        return "1=0"
+    allowed = assigned_warehouses(user)
+    if not allowed:
+        return "1=0"
+    escaped = ", ".join(frappe.db.escape(wh) for wh in allowed)
+    return (
+        f"(`tabPurchase Receipt`.set_warehouse IN ({escaped}) "
+        f"OR EXISTS (SELECT 1 FROM `tabPurchase Receipt Item` pri "
+        f"WHERE pri.parent = `tabPurchase Receipt`.name AND pri.warehouse IN ({escaped})))"
+    )
+
+
 def delivery_handoff_has_permission(doc, ptype="read", user=None, **kwargs):
     user = get_current_user(user)
     if is_warehouse_admin(user):
