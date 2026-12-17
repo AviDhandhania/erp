@@ -434,3 +434,121 @@ def after_migrate():
     migrate_warehouse_operators_to_managers()
     ensure_warehouse_erp_sidebar()
     ensure_warehouse_standard_filters()
+    ensure_purchase_receipt_price_privacy()
+    from warehouse_erp.barcode_install import after_install as setup_barcode_erp
+    setup_barcode_erp()
+
+
+def ensure_purchase_receipt_price_privacy():
+    """Restrict buying price/rate/total fields on Purchase Receipt to Admin roles via permlevel 1."""
+    pr_fields = (
+        "buying_price_list",
+        "total",
+        "net_total",
+        "base_total",
+        "base_net_total",
+        "taxes_and_charges",
+        "total_taxes_and_charges",
+        "base_total_taxes_and_charges",
+        "grand_total",
+        "base_grand_total",
+        "rounded_total",
+        "base_rounded_total",
+        "in_words",
+        "base_in_words",
+        "discount_amount",
+        "additional_discount_percentage",
+    )
+    pri_fields = (
+        "price_list_rate",
+        "base_price_list_rate",
+        "rate",
+        "base_rate",
+        "net_rate",
+        "base_net_rate",
+        "amount",
+        "base_amount",
+        "net_amount",
+        "base_net_amount",
+        "discount_percentage",
+        "discount_amount",
+        "valuation_rate",
+        "billed_amt",
+    )
+
+    for dt, fields in (("Purchase Receipt", pr_fields), ("Purchase Receipt Item", pri_fields)):
+        meta = frappe.get_meta(dt)
+        for fieldname in fields:
+            if not meta.has_field(fieldname):
+                continue
+            frappe.make_property_setter(
+                {
+                    "doctype": dt,
+                    "fieldname": fieldname,
+                    "property": "permlevel",
+                    "value": "1",
+                    "property_type": "Int",
+                },
+                validate_fields_for_doctype=False,
+            )
+
+    # Ensure Warehouse roles can create/read/write/submit Purchase Receipt at permlevel 0
+    for role in ("Warehouse Manager", "Stock User", "Stock Manager"):
+        if not frappe.db.exists("Role", role):
+            continue
+        existing = frappe.db.get_value(
+            "Custom DocPerm",
+            {"parent": "Purchase Receipt", "role": role, "permlevel": 0},
+            "name",
+        )
+        if not existing:
+            frappe.get_doc(
+                {
+                    "doctype": "Custom DocPerm",
+                    "parent": "Purchase Receipt",
+                    "parenttype": "DocType",
+                    "parentfield": "permissions",
+                    "role": role,
+                    "permlevel": 0,
+                    "read": 1,
+                    "write": 1,
+                    "create": 1,
+                    "submit": 1,
+                }
+            ).insert(ignore_permissions=True)
+
+    # Only Admin roles may read/write permlevel 1 (buying prices) on Purchase Receipt
+    for role in ("System Manager", "Clothing Business Administrator"):
+        if not frappe.db.exists("Role", role):
+            continue
+        existing = frappe.db.get_value(
+            "Custom DocPerm",
+            {"parent": "Purchase Receipt", "role": role, "permlevel": 1},
+            "name",
+        )
+        if not existing:
+            frappe.get_doc(
+                {
+                    "doctype": "Custom DocPerm",
+                    "parent": "Purchase Receipt",
+                    "parenttype": "DocType",
+                    "parentfield": "permissions",
+                    "role": role,
+                    "permlevel": 1,
+                    "read": 1,
+                    "write": 1,
+                }
+            ).insert(ignore_permissions=True)
+
+    # Remove any accidental permlevel 1 access for non-admin roles
+    non_admin_p1 = frappe.get_all(
+        "Custom DocPerm",
+        filters={
+            "parent": "Purchase Receipt",
+            "permlevel": 1,
+            "role": ["not in", ["System Manager", "Clothing Business Administrator"]],
+        },
+        pluck="name",
+    )
+    for name in non_admin_p1:
+        frappe.delete_doc("Custom DocPerm", name, ignore_permissions=True)

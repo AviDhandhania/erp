@@ -1990,3 +1990,17 @@ Session 13 completed the critical gate approval architecture, exact revision loc
   - `python -m py_compile` on `install.py`, `api.py`, `test_gst_intelligence.py`: **passed (exit 0)**.
   - `bench --site clothing.local migrate` (run twice): **passed (exit 0)**.
   - `bench --site clothing.local run-tests --app gst_intelligence --test-category all`: **10/10 passed in 11.317s (OK)**.
+
+---
+
+### Warehouse ERP Session — Purchase Receipt Access & Buying Price Privacy (2026-12-17)
+
+- **Scope:** Expose **Purchase Receipt** in the Warehouse ERP sidebar (`Warehouse Stock`) and enforce server-side buying price privacy on `Purchase Receipt` & `Purchase Receipt Item` for all non-admin roles (`System Manager` and `Clothing Business Administrator` only).
+- **Files Changed:**
+  - `warehouse_erp/warehouse_erp/warehouse_erp/sidebar/warehouse_stock/warehouse_stock.json`: Added **Purchase Receipt** link.
+  - `warehouse_erp/warehouse_erp/install.py`: Added `ensure_purchase_receipt_price_privacy()` (called in `after_migrate()`) setting `permlevel = 1` on buying price/rate/amount/total/tax/discount fields of `Purchase Receipt` and `Purchase Receipt Item`, granting `permlevel 0` create/read/write/submit to Warehouse/Stock roles, and restricting `permlevel 1` read/write to `System Manager` and `Clothing Business Administrator`.
+  - `warehouse_erp/warehouse_erp/public/js/barcode_scanner.js`: Added `Purchase Receipt` `refresh` handler to hide price/totals/taxes sections in Desk for non-admin users.
+- **Exact Test Results:**
+  - `python -m py_compile warehouse_erp/warehouse_erp/install.py`, `node --check warehouse_erp/warehouse_erp/public/js/barcode_scanner.js`, `python3 -m json.tool warehouse_stock.json`: **passed (exit 0)**.
+  - `bench --site clothing.local migrate` (run twice): **passed (exit 0)**.
+  - `bench --site clothing.local run-tests --app warehouse_erp --test-category all`: **67/68 passed, 1 pre-existing failure** (`test_warehouse_workspace_uses_only_app_owned_fulfillment_page` due to pre-existing user workspace edits).

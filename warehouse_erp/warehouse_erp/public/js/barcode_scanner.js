@@ -1,0 +1,161 @@
+const BARCODE_TX_DOCTYPES = [
+    "Purchase Receipt",
+    "Purchase Invoice",
+    "Stock Entry",
+    "Delivery Note",
+    "Sales Invoice",
+    "Stock Reconciliation",
+];
+
+BARCODE_TX_DOCTYPES.forEach((dt) => {
+    frappe.ui.form.on(dt, {
+        refresh(frm) {
+            if (frm.doc.docstatus === 0) {
+                frm.add_custom_button(__("Scan Barcode"), () => {
+                    _open_universal_scan_dialog(frm);
+                }, __("Barcode"));
+            }
+
+            if (dt === "Purchase Receipt" && !frm.is_new()) {
+                frm.add_custom_button(__("Print All 45x60 Labels"), () => {
+                    const params = new URLSearchParams({
+                        purchase_receipt: frm.doc.name,
+                        layout_type: "Inventory Label",
+                        auto_print: "1",
+                    });
+                    window.open(`/api/method/warehouse_erp.barcode_printing.render_labels_html?${params.toString()}`, "_blank");
+                }, __("Barcode"));
+
+                frm.add_custom_button(__("Print All Hang Tags"), () => {
+                    const params = new URLSearchParams({
+                        purchase_receipt: frm.doc.name,
+                        layout_type: "Clothing Hang Tag",
+                        auto_print: "1",
+                    });
+                    window.open(`/api/method/warehouse_erp.barcode_printing.render_labels_html?${params.toString()}`, "_blank");
+                }, __("Barcode"));
+
+                frm.add_custom_button(__("Download Receipt Labels PDF"), () => {
+                    const params = new URLSearchParams({
+                        purchase_receipt: frm.doc.name,
+                        layout_type: "Inventory Label",
+                    });
+                    window.open(`/api/method/warehouse_erp.barcode_printing.download_labels_pdf?${params.toString()}`, "_blank");
+                }, __("Barcode"));
+            }
+        },
+    });
+});
+
+function _open_universal_scan_dialog(frm) {
+    const wh = frm.doc.set_warehouse || frm.doc.from_warehouse || frm.doc.to_warehouse || "";
+    const d = new frappe.ui.Dialog({
+        title: __("Scan Barcode ({0})", [frm.doctype]),
+        fields: [
+            {
+                fieldname: "barcode_input",
+                fieldtype: "Data",
+                label: __("Scan or Enter Barcode (USB/Bluetooth Scanner Ready)"),
+                reqd: 1,
+            },
+            {
+                fieldname: "scan_result_html",
+                fieldtype: "HTML",
+            },
+        ],
+        primary_action_label: __("Scan & Add"),
+        primary_action(values) {
+            _process_scan_for_form(frm, values.barcode_input, wh, d);
+        },
+    });
+
+    d.show();
+    setTimeout(() => {
+        const input = d.fields_dict.barcode_input.$input;
+        if (input) {
+            input.focus();
+            input.on("keypress", (e) => {
+                if (e.which === 13) {
+                    e.preventDefault();
+                    const val = input.val();
+                    if (val) {
+                        _process_scan_for_form(frm, val, wh, d);
+                    }
+                }
+            });
+        }
+    }, 150);
+}
+
+function _process_scan_for_form(frm, barcode_text, warehouse, dialog) {
+    frappe.call({
+        method: "warehouse_erp.barcode_scanning.scan_barcode",
+        args: { barcode_text: barcode_text, warehouse: warehouse || undefined },
+        callback(r) {
+            const res = r.message || {};
+            if (!res.found) {
+                frappe.show_alert({ message: res.message || __("Barcode not found"), indicator: "red" });
+                dialog.fields_dict.scan_result_html.$wrapper.html(
+                    `<div class="alert alert-danger" style="margin-top:8px;">${frappe.utils.escape_html(res.message || "Not found")}</div>`
+                );
+                return;
+            }
+
+            const existing = (frm.doc.items || []).find((row) => row.item_code === res.item_code);
+            if (existing) {
+                const new_qty = flt(existing.qty || 0) + 1;
+                frappe.model.set_value(existing.doctype, existing.name, "qty", new_qty);
+                if (existing.custom_barcode !== undefined) {
+                    frappe.model.set_value(existing.doctype, existing.name, "custom_barcode", res.barcode);
+                }
+            } else {
+                const row = frm.add_child("items");
+                frappe.model.set_value(row.doctype, row.name, "item_code", res.item_code).then(() => {
+                    frappe.model.set_value(row.doctype, row.name, "qty", 1);
+                    if (row.custom_barcode !== undefined) {
+                        frappe.model.set_value(row.doctype, row.name, "custom_barcode", res.barcode);
+                    }
+                    if (warehouse && row.warehouse !== undefined && !row.warehouse) {
+                        frappe.model.set_value(row.doctype, row.name, "warehouse", warehouse);
+                    }
+                });
+            }
+            frm.refresh_field("items");
+
+            dialog.fields_dict.scan_result_html.$wrapper.html(`
+                <div class="alert alert-success" style="margin-top:8px;">
+                    <strong>${frappe.utils.escape_html(res.item_name)}</strong> (${frappe.utils.escape_html(res.item_code)})<br>
+                    Art: <b>${frappe.utils.escape_html(res.article_number || "-")}</b> |
+                    Size: <b>${frappe.utils.escape_html(res.size || "-")}</b> |
+                    Colour: <b>${frappe.utils.escape_html(res.colour || "-")}</b> |
+                    MRP: <b>&#8377;${flt(res.mrp).toFixed(2)}</b><br>
+                    Available Stock: <b>${flt(res.total_stock_qty)}</b> ${frappe.utils.escape_html(res.stock_uom || "")}
+                </div>
+            `);
+            dialog.set_value("barcode_input", "");
+            setTimeout(() => dialog.fields_dict.barcode_input.$input && dialog.fields_dict.barcode_input.$input.focus(), 50);
+            frappe.show_alert({ message: __("Added {0}", [res.item_code]), indicator: "green" });
+        },
+    });
+}
+
+frappe.ui.form.on("Purchase Receipt", {
+    refresh(frm) {
+        const is_admin =
+            frappe.user.has_role("System Manager") ||
+            frappe.user.has_role("Clothing Business Administrator");
+        if (!is_admin) {
+            for (const sec of [
+                "currency_and_price_list",
+                "sec_currency_and_pricelist",
+                "taxes_section",
+                "totals",
+                "discount_and_margin",
+            ]) {
+                if (frm.fields_dict[sec]) {
+                    frm.set_df_property(sec, "hidden", 1);
+                }
+            }
+        }
+    },
+});
