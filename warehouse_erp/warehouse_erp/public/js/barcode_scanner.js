@@ -139,28 +139,62 @@ function _process_scan_for_form(frm, barcode_text, warehouse, dialog) {
     });
 }
 
+const _WAREHOUSE_HIDDEN_PURCHASE_SECTIONS = [
+    "address_and_contact_tab",
+    "terms_tab",
+    "more_info_tab",
+    "connections_tab",
+    "drop_ship",
+    "currency_and_price_list",
+    "sec_currency_and_pricelist",
+    "pricing_rule_details",
+    "section_break_48",
+    "taxes_charges_section",
+    "taxes_section",
+    "section_break_52",
+    "sec_tax_breakup",
+    "totals",
+    "totals_section",
+    "base_totals_section",
+    "section_break_42",
+    "discount_section",
+    "discount_and_margin",
+    "payment_schedule_section",
+    "terms_section_break",
+    "accounting_dimensions_section",
+    "printing_settings",
+    "column_break5",
+    "subscription_detail",
+    "auto_repeat_section",
+    "raw_material_details",
+    "sb_last_purchase",
+];
+
+function _hide_non_warehouse_purchase_fields(frm) {
+    const is_admin =
+        frappe.user.has_role("System Manager") ||
+        frappe.user.has_role("Clothing Business Administrator");
+    if (is_admin) return;
+    for (const fieldname of _WAREHOUSE_HIDDEN_PURCHASE_SECTIONS) {
+        if (frm.fields_dict[fieldname]) {
+            frm.set_df_property(fieldname, "hidden", 1);
+        }
+    }
+}
+
 frappe.ui.form.on("Purchase Receipt", {
     refresh(frm) {
-        const is_admin =
-            frappe.user.has_role("System Manager") ||
-            frappe.user.has_role("Clothing Business Administrator");
-        if (!is_admin) {
-            for (const sec of [
-                "currency_and_price_list",
-                "sec_currency_and_pricelist",
-                "taxes_section",
-                "totals",
-                "discount_and_margin",
-            ]) {
-                if (frm.fields_dict[sec]) {
-                    frm.set_df_property(sec, "hidden", 1);
-                }
-            }
-        }
+        _hide_non_warehouse_purchase_fields(frm);
         _sync_pr_ordered_quantities(frm);
     },
     items_on_form_rendered(frm) {
         _sync_pr_ordered_quantities(frm);
+    },
+});
+
+frappe.ui.form.on("Purchase Order", {
+    refresh(frm) {
+        _hide_non_warehouse_purchase_fields(frm);
     },
 });
 
