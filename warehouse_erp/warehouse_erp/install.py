@@ -435,8 +435,12 @@ def after_migrate():
     ensure_warehouse_erp_sidebar()
     ensure_warehouse_standard_filters()
     ensure_purchase_receipt_price_privacy()
-    from warehouse_erp.barcode_install import after_install as setup_barcode_erp
-    setup_barcode_erp()
+    try:
+        from warehouse_erp.barcode_install import after_install as setup_barcode_erp
+    except ImportError:
+        setup_barcode_erp = None
+    if setup_barcode_erp:
+        setup_barcode_erp()
 
 
 def ensure_purchase_receipt_price_privacy():
