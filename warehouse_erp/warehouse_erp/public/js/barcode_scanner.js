@@ -157,5 +157,33 @@ frappe.ui.form.on("Purchase Receipt", {
                 }
             }
         }
+        _sync_pr_ordered_quantities(frm);
+    },
+    items_on_form_rendered(frm) {
+        _sync_pr_ordered_quantities(frm);
     },
 });
+
+function _sync_pr_ordered_quantities(frm) {
+    const missing = (frm.doc.items || [])
+        .filter((r) => r.purchase_order_item && !r.custom_ordered_qty)
+        .map((r) => r.purchase_order_item);
+    if (!missing.length) return;
+    frappe.call({
+        method: "warehouse_erp.barcode_purchasing.get_po_ordered_quantities",
+        args: { po_items: missing },
+        callback(r) {
+            const qty_map = r.message || {};
+            let changed = false;
+            (frm.doc.items || []).forEach((row) => {
+                if (row.purchase_order_item && qty_map[row.purchase_order_item] !== undefined) {
+                    row.custom_ordered_qty = qty_map[row.purchase_order_item];
+                    changed = true;
+                }
+            });
+            if (changed) {
+                frm.refresh_field("items");
+            }
+        },
+    });
+}

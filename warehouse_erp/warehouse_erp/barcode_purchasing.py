@@ -150,3 +150,21 @@ def get_purchase_receipt_barcodes(purchase_receipt: str) -> list[dict[str, Any]]
             }
         )
     return result
+
+
+@frappe.whitelist(methods=["POST"])
+def get_po_ordered_quantities(po_items: list[str] | str) -> dict[str, float]:
+    """Return Ordered Qty from Purchase Order Item names for Purchase Receipt comparison (no prices)."""
+    if not frappe.has_permission("Purchase Receipt", "read"):
+        frappe.throw(_("Not permitted"), frappe.PermissionError)
+    if isinstance(po_items, str):
+        po_items = frappe.parse_json(po_items) or []
+    names = [str(n).strip() for n in po_items if n]
+    if not names:
+        return {}
+    rows = frappe.get_all(
+        "Purchase Order Item",
+        filters={"name": ["in", names]},
+        fields=["name", "qty"],
+    )
+    return {r["name"]: flt(r["qty"]) for r in rows}

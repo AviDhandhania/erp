@@ -699,9 +699,10 @@ def ensure_purchase_receipt_price_privacy():
                     "fieldname": "custom_ordered_qty",
                     "label": "Ordered Qty (PO)",
                     "fieldtype": "Float",
-                    "insert_after": "qty",
+                    "insert_after": "received_qty",
                     "read_only": 1,
                     "in_list_view": 1,
+                    "columns": 1,
                 }
             ]
         },
