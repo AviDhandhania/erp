@@ -492,8 +492,18 @@ def ensure_purchase_receipt_price_privacy():
                 validate_fields_for_doctype=False,
             )
 
-    # Ensure Warehouse roles can create/read/write/submit Purchase Receipt at permlevel 0
-    for role in ("Warehouse Manager", "Stock User", "Stock Manager"):
+    # Ensure Warehouse, Admin, Purchase & Accounts roles retain permlevel 0 access on Purchase Receipt
+    # (Custom DocPerm overrides core DocPerm completely once any row exists)
+    p0_roles = {
+        "Clothing Warehouse Manager": {"read": 1, "write": 1, "create": 1, "submit": 1},
+        "Clothing Business Administrator": {"read": 1, "write": 1, "create": 1, "submit": 1, "cancel": 1, "amend": 1, "delete": 1},
+        "System Manager": {"read": 1, "write": 1, "create": 1, "submit": 1, "cancel": 1, "amend": 1, "delete": 1},
+        "Stock User": {"read": 1, "write": 1, "create": 1, "submit": 1},
+        "Stock Manager": {"read": 1, "write": 1, "create": 1, "submit": 1, "cancel": 1, "amend": 1},
+        "Purchase User": {"read": 1, "write": 1, "create": 1, "submit": 1},
+        "Accounts User": {"read": 1},
+    }
+    for role, perms in p0_roles.items():
         if not frappe.db.exists("Role", role):
             continue
         existing = frappe.db.get_value(
@@ -510,10 +520,7 @@ def ensure_purchase_receipt_price_privacy():
                     "parentfield": "permissions",
                     "role": role,
                     "permlevel": 0,
-                    "read": 1,
-                    "write": 1,
-                    "create": 1,
-                    "submit": 1,
+                    **perms,
                 }
             ).insert(ignore_permissions=True)
 
