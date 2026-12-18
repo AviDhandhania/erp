@@ -10,7 +10,7 @@ frappe.ui.form.on("Item", {
 function _refresh_clothing_metadata_options(frm) {
     const category = frm.doc.custom_clothing_category || "";
     frappe.call({
-        method: "sales_erp.clothing_metadata.get_clothing_metadata_options",
+        method: "clothing_metadata.taxonomy.get_clothing_metadata_options",
         args: { category },
         callback(r) {
             const opts = r.message || {};

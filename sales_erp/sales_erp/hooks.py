@@ -15,7 +15,6 @@ doctype_js = {
 	"Retailer Application": "public/js/retailer_application.js",
 	"Customer": "public/js/customer.js",
 	"Sales Order": "public/js/sales_order.js",
-	"Item": "public/js/item_clothing_metadata.js",
 }
 
 add_to_apps_screen = [

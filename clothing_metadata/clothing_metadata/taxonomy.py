@@ -14,47 +14,38 @@ FIELD_KEY_TO_ITEM_FIELD = {
 }
 
 DEFAULT_METADATA_OPTIONS: list[tuple[str, str, str]] = [
-    # Category
     ("Category", "All", "Bottom"),
     ("Category", "All", "Top"),
-    # Bottom Types
     ("Product Type", "Bottom", "Denim"),
     ("Product Type", "Bottom", "Travellers Pant"),
     ("Product Type", "Bottom", "Boxer Shorts"),
     ("Product Type", "Bottom", "Cargo Chino"),
     ("Product Type", "Bottom", "Cargo"),
-    # Top Types
     ("Product Type", "Top", "Shirt"),
     ("Product Type", "Top", "T-Shirt"),
-    # Bottom Sizes
     ("Size", "Bottom", "30"),
     ("Size", "Bottom", "32"),
     ("Size", "Bottom", "34"),
     ("Size", "Bottom", "36"),
     ("Size", "Bottom", "38"),
     ("Size", "Bottom", "40"),
-    # Top Sizes
     ("Size", "Top", "S"),
     ("Size", "Top", "M"),
     ("Size", "Top", "L"),
     ("Size", "Top", "XL"),
     ("Size", "Top", "XXL"),
     ("Size", "Top", "3XL"),
-    # Bottom Fits
     ("Fit", "Bottom", "Flare"),
     ("Fit", "Bottom", "Core"),
     ("Fit", "Bottom", "Sculp"),
     ("Fit", "Bottom", "Relax"),
-    # Top Fits
     ("Fit", "Top", "Slim"),
     ("Fit", "Top", "Regular"),
-    # Bottom Patterns
     ("Pattern", "Bottom", "Plain Weave"),
     ("Pattern", "Bottom", "Knit Weave"),
     ("Pattern", "Bottom", "3x1 Weave"),
     ("Pattern", "Bottom", "Dobby Weave"),
     ("Pattern", "Bottom", "Slub Weave"),
-    # Top Patterns
     ("Pattern", "Top", "Plain"),
     ("Pattern", "Top", "Print"),
     ("Pattern", "Top", "Checked"),

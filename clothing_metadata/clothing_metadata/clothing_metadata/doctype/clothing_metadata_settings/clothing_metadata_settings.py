@@ -15,6 +15,6 @@ class ClothingMetadataSettings(Document):
             )
 
     def on_update(self):
-        from sales_erp.clothing_metadata import sync_item_metadata_select_options
+        from clothing_metadata.taxonomy import sync_item_metadata_select_options
 
         sync_item_metadata_select_options()
