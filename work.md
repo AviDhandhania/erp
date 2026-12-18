@@ -2004,3 +2004,15 @@ Session 13 completed the critical gate approval architecture, exact revision loc
   - `python -m py_compile warehouse_erp/warehouse_erp/install.py`, `node --check warehouse_erp/warehouse_erp/public/js/barcode_scanner.js`, `python3 -m json.tool warehouse_stock.json`: **passed (exit 0)**.
   - `bench --site clothing.local migrate` (run twice): **passed (exit 0)**.
   - `bench --site clothing.local run-tests --app warehouse_erp --test-category all`: **67/68 passed, 1 pre-existing failure** (`test_warehouse_workspace_uses_only_app_owned_fulfillment_page` due to pre-existing user workspace edits).
+
+---
+
+### GST Intelligence Session — Separate GSTR-1 & GSTR-3B Tables (2026-12-18)
+
+- **Scope:** Split the combined Return Filing History table in the `GST Intelligence` tab frontend (`gst_party.js`) into separate **GSTR-1 Filing History** and **GSTR-3B Filing History** cards (plus **Other Return Filings** if present), each displaying its own score and period count in a responsive side-by-side grid.
+- **Files Changed:**
+  - `gst_intelligence/gst_intelligence/public/js/gst_party.js`: Split `filings` into `gstr1Filings`, `gstr3bFilings`, and `otherFilings` using a shared `_buildFilingCard` helper.
+- **Exact Test Results:**
+  - `node --check gst_intelligence/gst_intelligence/public/js/gst_party.js`: **passed (exit 0)**.
+- **Security Findings:** UI-only presentation change; no permissions, API endpoints, or server-side logic changed.
+- **Upstream Verification:** `frappe-repo`, `erpnext`, `insights`, and `india_compliance` unchanged relative to pre-existing baseline.

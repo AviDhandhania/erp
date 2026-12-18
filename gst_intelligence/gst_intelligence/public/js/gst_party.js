@@ -174,50 +174,66 @@ function _build_gst_profile_html(profile, score, filings = []) {
 
 	let filingTable = "";
 	if (filings.length) {
-		const rows = filings
-			.map((f) => {
-				const delay = Number(f.days_delayed || 0);
-				const stColor = f.status === "Filed"
-					? (delay > 0 ? "orange" : "green")
-					: (f.status === "Missing" || f.status === "Overdue")
-						? "red"
-						: "gray";
-				const delayBadge = delay > 0
-					? `<span class="indicator-pill orange">${delay}d late</span>`
-					: `<span class="text-muted">On time</span>`;
-				return `<tr>
-					<td><b>${e(f.return_type)}</b></td>
-					<td>${e(f.return_period)}</td>
-					<td>${e(f.filing_frequency)}</td>
-					<td>${e(f.applicable_due_date)}</td>
-					<td>${e(f.actual_filing_date)}</td>
-					<td><span class="indicator-pill ${stColor}">${e(f.status)}</span></td>
-					<td>${f.status === "Filed" ? delayBadge : "—"}</td>
-				</tr>`;
-			})
-			.join("");
+		const _buildFilingCard = (title, items, scoreLabel) => {
+			if (!items.length) return "";
+			const rows = items
+				.map((f) => {
+					const delay = Number(f.days_delayed || 0);
+					const stColor = f.status === "Filed"
+						? (delay > 0 ? "orange" : "green")
+						: (f.status === "Missing" || f.status === "Overdue")
+							? "red"
+							: "gray";
+					const delayBadge = delay > 0
+						? `<span class="indicator-pill orange">${delay}d late</span>`
+						: `<span class="text-muted">On time</span>`;
+					return `<tr>
+						<td>${e(f.return_period)}</td>
+						<td>${e(f.filing_frequency)}</td>
+						<td>${e(f.applicable_due_date)}</td>
+						<td>${e(f.actual_filing_date)}</td>
+						<td><span class="indicator-pill ${stColor}">${e(f.status)}</span></td>
+						<td>${f.status === "Filed" ? delayBadge : "—"}</td>
+					</tr>`;
+				})
+				.join("");
+			return `
+				<div class="frappe-card" style="padding: 0; overflow: hidden;">
+					<div style="padding: 12px 16px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
+						<span style="font-weight: 600; font-size: 14px;">${e(title)}</span>
+						<span class="text-muted" style="font-size: 12px;">${scoreLabel ? `${e(scoreLabel)} • ` : ""}${items.length} periods</span>
+					</div>
+					<div style="max-height: 420px; overflow-y: auto;">
+						<table class="table table-hover" style="margin-bottom: 0; font-size: 13px;">
+							<thead style="position: sticky; top: 0; background: var(--subtle-fg); z-index: 1;">
+								<tr>
+									<th style="padding: 10px 12px;">Period</th>
+									<th style="padding: 10px 12px;">Freq</th>
+									<th style="padding: 10px 12px;">Due Date</th>
+									<th style="padding: 10px 12px;">Filed On</th>
+									<th style="padding: 10px 12px;">Status</th>
+									<th style="padding: 10px 12px;">Punctuality</th>
+								</tr>
+							</thead>
+							<tbody>${rows}</tbody>
+						</table>
+					</div>
+				</div>`;
+		};
+
+		const gstr1Filings = filings.filter((f) => String(f.return_type || "").toUpperCase().replace(/\s+/g, "") === "GSTR-1" || String(f.return_type || "").toUpperCase() === "GSTR1");
+		const gstr3bFilings = filings.filter((f) => String(f.return_type || "").toUpperCase().replace(/\s+/g, "") === "GSTR-3B" || String(f.return_type || "").toUpperCase() === "GSTR3B");
+		const otherFilings = filings.filter((f) => !gstr1Filings.includes(f) && !gstr3bFilings.includes(f));
+
+		const gstr1Card = _buildFilingCard("GSTR-1 Filing History", gstr1Filings, `Score: ${g1Score.toFixed(1)}%`);
+		const gstr3bCard = _buildFilingCard("GSTR-3B Filing History", gstr3bFilings, `Score: ${g3Score.toFixed(1)}%`);
+		const otherCard = _buildFilingCard("Other Return Filings", otherFilings, "");
+
 		filingTable = `
-			<div class="frappe-card" style="margin-top: 16px; padding: 0; overflow: hidden;">
-				<div style="padding: 12px 16px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
-					<span style="font-weight: 600; font-size: 14px;">Return Filing History</span>
-					<span class="text-muted" style="font-size: 12px;">Showing ${filings.length} recent return periods</span>
-				</div>
-				<div style="max-height: 460px; overflow-y: auto;">
-					<table class="table table-hover" style="margin-bottom: 0; font-size: 13px;">
-						<thead style="position: sticky; top: 0; background: var(--subtle-fg); z-index: 1;">
-							<tr>
-								<th style="padding: 10px 14px;">Return</th>
-								<th style="padding: 10px 14px;">Period</th>
-								<th style="padding: 10px 14px;">Frequency</th>
-								<th style="padding: 10px 14px;">Due Date</th>
-								<th style="padding: 10px 14px;">Filed On</th>
-								<th style="padding: 10px 14px;">Status</th>
-								<th style="padding: 10px 14px;">Punctuality</th>
-							</tr>
-						</thead>
-						<tbody>${rows}</tbody>
-					</table>
-				</div>
+			<div style="margin-top: 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 16px;">
+				${gstr1Card}
+				${gstr3bCard}
+				${otherCard}
 			</div>`;
 	}
 
