@@ -1,8 +1,76 @@
 frappe.ui.form.on("Clothing Metadata Settings", {
     refresh(frm) {
         _render_metadata_quick_editor(frm);
+        _render_naming_builder(frm);
+    },
+    naming_template(frm) {
+        _render_naming_builder(frm);
+    },
+    naming_separator(frm) {
+        _render_naming_builder(frm);
+    },
+    enable_auto_item_naming(frm) {
+        _render_naming_builder(frm);
     },
 });
+
+const _NAMING_TOKENS = [
+    { key: "brand", label: "Brand", sample: "ROMAIN" },
+    { key: "custom_clothing_category", label: "Category", sample: "Bottom" },
+    { key: "custom_clothing_product_type", label: "Product Type", sample: "Denim" },
+    { key: "custom_clothing_fit", label: "Fit", sample: "Flare" },
+    { key: "custom_clothing_pattern", label: "Pattern", sample: "Plain Weave" },
+    { key: "custom_clothing_style_code", label: "Style Code", sample: "RMNJ-0034" },
+    { key: "custom_clothing_collection", label: "Collection", sample: "AW26" },
+    { key: "custom_clothing_fabric", label: "Fabric", sample: "Cotton" },
+    { key: "custom_clothing_season", label: "Season", sample: "Winter" },
+];
+
+function _render_naming_builder(frm) {
+    const wrapper = frm.fields_dict.naming_builder_html && frm.fields_dict.naming_builder_html.$wrapper;
+    if (!wrapper) return;
+    const e = frappe.utils.escape_html;
+    const tmpl = frm.doc.naming_template || "";
+    const sep = frm.doc.naming_separator != null && frm.doc.naming_separator !== "" ? frm.doc.naming_separator : " ";
+
+    const sampleMap = {};
+    _NAMING_TOKENS.forEach((t) => { sampleMap[t.key] = t.sample; });
+    const matches = tmpl.match(/\{([a-zA-Z0-9_]+)\}/g) || [];
+    const previewParts = matches
+        .map((m) => sampleMap[m.slice(1, -1)] || "")
+        .filter((v) => v);
+    const preview = previewParts.join(sep);
+
+    const buttons = _NAMING_TOKENS
+        .map(
+            (t) => `<button type="button" class="btn btn-xs btn-default cm-token-btn" data-token="{${e(t.key)}}">+ ${e(t.label)}</button>`
+        )
+        .join(" ");
+
+    wrapper.html(`
+        <div style="padding:12px;border:1px solid var(--border-color);border-radius:8px;background:var(--subtle-fg);margin:4px 0 12px;">
+            <div style="font-size:12px;font-weight:600;margin-bottom:8px;">${__("Click fields in order to add to Naming Template:")}</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+                ${buttons}
+                <button type="button" class="btn btn-xs btn-danger cm-token-clear">${__("Clear")}</button>
+            </div>
+            <div style="font-size:12px;">
+                <span class="text-muted">${__("Live Preview:")}</span>
+                <b style="margin-left:6px;">${e(preview || "—")}</b>
+            </div>
+        </div>
+    `);
+
+    wrapper.find(".cm-token-btn").on("click", function () {
+        const tok = $(this).data("token");
+        const cur = (frm.doc.naming_template || "").trim();
+        frm.set_value("naming_template", cur ? `${cur} ${tok}` : tok);
+    });
+
+    wrapper.find(".cm-token-clear").on("click", function () {
+        frm.set_value("naming_template", "");
+    });
+}
 
 function _render_metadata_quick_editor(frm) {
     const wrapper = frm.fields_dict.quick_editor_html && frm.fields_dict.quick_editor_html.$wrapper;

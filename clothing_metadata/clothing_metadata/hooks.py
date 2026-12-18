@@ -16,3 +16,9 @@ after_migrate = "clothing_metadata.install.after_migrate"
 doctype_js = {
 	"Item": "public/js/item_clothing_metadata.js",
 }
+
+doc_events = {
+	"Item": {
+		"validate": "clothing_metadata.taxonomy.on_item_validate",
+	},
+}

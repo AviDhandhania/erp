@@ -99,3 +99,55 @@ def sync_item_metadata_select_options() -> None:
 def get_clothing_metadata_options(category: str | None = None) -> dict[str, list[str]]:
     """Return enabled Clothing Metadata options, optionally filtered by Category (Bottom / Top)."""
     return _get_options_by_field(category=(category or "").strip() or None)
+
+
+_TOKEN_RE_PATTERN = r"\{([a-zA-Z0-9_]+)\}"
+
+
+def generate_item_name_from_doc(doc_or_dict, template: str | None = None, separator: str | None = None) -> str:
+    """Build an Item Name from Clothing Metadata fields using the configured Naming Culture template."""
+    import re
+
+    if template is None or separator is None:
+        if not frappe.db.exists("DocType", "Clothing Metadata Settings"):
+            return ""
+        settings = frappe.get_single("Clothing Metadata Settings")
+        if not cint(settings.get("enable_auto_item_naming")):
+            return ""
+        template = template if template is not None else (settings.get("naming_template") or "")
+        separator = separator if separator is not None else (
+            settings.get("naming_separator") if settings.get("naming_separator") not in (None, "") else " "
+        )
+
+    tokens = re.findall(_TOKEN_RE_PATTERN, template or "")
+    parts: list[str] = []
+    for tok in tokens:
+        val = doc_or_dict.get(tok) if isinstance(doc_or_dict, dict) else getattr(doc_or_dict, tok, None)
+        clean = str(val or "").strip()
+        if clean:
+            parts.append(clean)
+    return separator.join(parts)
+
+
+def on_item_validate(doc, method=None):
+    """Auto-generate item_name from Clothing Metadata Naming Culture for non-variant Items."""
+    if doc.get("variant_of"):
+        return
+    if not frappe.db.exists("DocType", "Clothing Metadata Settings"):
+        return
+    settings = frappe.get_single("Clothing Metadata Settings")
+    if not cint(settings.get("enable_auto_item_naming")):
+        return
+    generated = generate_item_name_from_doc(doc)
+    if generated:
+        doc.item_name = generated
+
+
+@frappe.whitelist()
+def preview_item_name(doc: str | dict) -> str:
+    """Return the auto-generated Item Name for an unsaved Item form."""
+    if isinstance(doc, str):
+        doc = frappe.parse_json(doc) or {}
+    if doc.get("variant_of"):
+        return ""
+    return generate_item_name_from_doc(doc)

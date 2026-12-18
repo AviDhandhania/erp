@@ -6,6 +6,11 @@
  "field_order": [
   "info_section",
   "quick_editor_html",
+  "naming_section",
+  "enable_auto_item_naming",
+  "naming_separator",
+  "naming_template",
+  "naming_builder_html",
   "advanced_section",
   "options"
  ],
@@ -20,6 +25,35 @@
    "fieldname": "quick_editor_html",
    "fieldtype": "HTML",
    "label": "Quick Editor"
+  },
+  {
+   "fieldname": "naming_section",
+   "fieldtype": "Section Break",
+   "label": "Item Naming Culture"
+  },
+  {
+   "default": "1",
+   "fieldname": "enable_auto_item_naming",
+   "fieldtype": "Check",
+   "label": "Auto-Generate Item Name from Clothing Metadata"
+  },
+  {
+   "default": " ",
+   "fieldname": "naming_separator",
+   "fieldtype": "Data",
+   "label": "Separator"
+  },
+  {
+   "default": "{brand} {custom_clothing_product_type} {custom_clothing_fit} {custom_clothing_pattern} {custom_clothing_style_code}",
+   "description": "Use clickable buttons below or type tokens like {brand}, {custom_clothing_product_type}, {custom_clothing_fit}, {custom_clothing_pattern}, {custom_clothing_style_code}.",
+   "fieldname": "naming_template",
+   "fieldtype": "Data",
+   "label": "Naming Template"
+  },
+  {
+   "fieldname": "naming_builder_html",
+   "fieldtype": "HTML",
+   "label": "Naming Culture Builder"
   },
   {
    "collapsible": 1,

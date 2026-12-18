@@ -12,10 +12,48 @@ frappe.ui.form.on("Item", {
             );
         }
     },
+    brand(frm) {
+        _update_auto_item_name(frm);
+    },
     custom_clothing_category(frm) {
         _refresh_clothing_metadata_options(frm);
+        _update_auto_item_name(frm);
+    },
+    custom_clothing_product_type(frm) {
+        _update_auto_item_name(frm);
+    },
+    custom_clothing_fit(frm) {
+        _update_auto_item_name(frm);
+    },
+    custom_clothing_pattern(frm) {
+        _update_auto_item_name(frm);
+    },
+    custom_clothing_style_code(frm) {
+        _update_auto_item_name(frm);
+    },
+    custom_clothing_collection(frm) {
+        _update_auto_item_name(frm);
+    },
+    custom_clothing_fabric(frm) {
+        _update_auto_item_name(frm);
+    },
+    custom_clothing_season(frm) {
+        _update_auto_item_name(frm);
     },
 });
+
+function _update_auto_item_name(frm) {
+    if (frm.doc.variant_of) return;
+    frappe.call({
+        method: "clothing_metadata.taxonomy.preview_item_name",
+        args: { doc: frm.doc },
+        callback(r) {
+            if (r.message) {
+                frm.set_value("item_name", r.message);
+            }
+        },
+    });
+}
 
 function _refresh_clothing_metadata_options(frm) {
     const category = frm.doc.custom_clothing_category || "";
