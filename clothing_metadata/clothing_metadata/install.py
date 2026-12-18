@@ -45,18 +45,11 @@ def ensure_item_clothing_metadata_fields():
                     "insert_after": "custom_clothing_category",
                 },
                 {
-                    "fieldname": "custom_clothing_size",
-                    "label": "Size",
-                    "fieldtype": "Select",
-                    "options": "\n30\n32\n34\n36\n38\n40\nS\nM\nL\nXL\nXXL\n3XL",
-                    "insert_after": "custom_clothing_product_type",
-                },
-                {
                     "fieldname": "custom_clothing_fit",
                     "label": "Fit",
                     "fieldtype": "Select",
                     "options": "\nFlare\nCore\nSculp\nRelax\nSlim\nRegular",
-                    "insert_after": "custom_clothing_size",
+                    "insert_after": "custom_clothing_product_type",
                 },
                 {
                     "fieldname": "custom_clothing_pattern",

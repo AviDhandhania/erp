@@ -27,7 +27,6 @@ function _refresh_clothing_metadata_options(frm) {
             const map = {
                 "Category": "custom_clothing_category",
                 "Product Type": "custom_clothing_product_type",
-                "Size": "custom_clothing_size",
                 "Fit": "custom_clothing_fit",
                 "Pattern": "custom_clothing_pattern",
             };
