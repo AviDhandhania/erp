@@ -5,6 +5,8 @@
  "engine": "InnoDB",
  "field_order": [
   "info_section",
+  "quick_editor_html",
+  "advanced_section",
   "options"
  ],
  "fields": [
@@ -13,6 +15,17 @@
    "fieldname": "info_section",
    "fieldtype": "Section Break",
    "label": "Clothing Metadata Taxonomy"
+  },
+  {
+   "fieldname": "quick_editor_html",
+   "fieldtype": "HTML",
+   "label": "Quick Editor"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "advanced_section",
+   "fieldtype": "Section Break",
+   "label": "Advanced Table View"
   },
   {
    "fieldname": "options",
