@@ -1,0 +1,50 @@
+{
+ "actions": [],
+ "creation": "2026-12-18 23:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "info_section",
+  "options"
+ ],
+ "fields": [
+  {
+   "description": "Manage the allowed Clothing Metadata fields and values used on Items. Only System Manager and Clothing Business Administrator can modify these settings.",
+   "fieldname": "info_section",
+   "fieldtype": "Section Break",
+   "label": "Clothing Metadata Taxonomy"
+  },
+  {
+   "fieldname": "options",
+   "fieldtype": "Table",
+   "label": "Metadata Options",
+   "options": "Clothing Metadata Option"
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-18 23:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales ERP",
+ "name": "Clothing Metadata Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "Clothing Business Administrator",
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

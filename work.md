@@ -2016,3 +2016,22 @@ Session 13 completed the critical gate approval architecture, exact revision loc
   - `node --check gst_intelligence/gst_intelligence/public/js/gst_party.js`: **passed (exit 0)**.
 - **Security Findings:** UI-only presentation change; no permissions, API endpoints, or server-side logic changed.
 - **Upstream Verification:** `frappe-repo`, `erpnext`, `insights`, and `india_compliance` unchanged relative to pre-existing baseline.
+
+---
+
+### Sales ERP Session — Admin-Only Clothing Metadata Taxonomy & Settings (2026-12-18)
+
+- **Scope:** Replace static Clothing Metadata fields with an Admin-managed `Clothing Metadata Settings` Single DocType (`Clothing Metadata Option` child table) seeded with the exact spreadsheet taxonomy (`Category`, `Product Type`, `Size`, `Fit`, `Pattern` for `Bottom` and `Top`), synced to `Item` Select fields and dynamically filtered by `Category`.
+- **Files Created/Modified:**
+  - `sales_erp/sales_erp/sales_erp/doctype/clothing_metadata_option/*`: Child table DocType (`field_key`, `category`, `value`, `enabled`).
+  - `sales_erp/sales_erp/sales_erp/doctype/clothing_metadata_settings/*`: Single DocType restricted to `System Manager` and `Clothing Business Administrator` with server-side validation and `on_update` Item Select sync.
+  - `sales_erp/sales_erp/clothing_metadata.py`: Default seeding (`36` options), `sync_item_metadata_select_options()`, and whitelisted `get_clothing_metadata_options(category)`.
+  - `sales_erp/sales_erp/public/js/item_clothing_metadata.js` & `hooks.py`: Dynamic `Category`-scoped dropdown filtering on `Item`.
+  - `sales_erp/sales_erp/install.py`: Added `custom_clothing_category`, `custom_clothing_product_type`, `custom_clothing_size`, `custom_clothing_fit` (Select), and `custom_clothing_pattern` on `Item`, plus seeding/sync in `after_migrate()`.
+  - `sales_erp/sales_erp/sales_erp/sidebar/sales_setup/sales_setup.json`: Added **Clothing Metadata Settings** link.
+- **Exact Test Results:**
+  - `python -m py_compile`, `node --check`, `python3 -m json.tool`: **passed (exit 0)**.
+  - `bench --site clothing.local migrate && clear-cache`: **passed (exit 0)**.
+  - Seeded options verified: **36** rows; `get_clothing_metadata_options("Bottom")` and `get_clothing_metadata_options("Top")` match spreadsheet exactly.
+  - Permissions verified: `Administrator` `read=True, write=True`; `test-warehouse-manager@example.invalid` `read=False, write=False`.
+- **Recommended Next Session:** Add configurable Item naming-culture builder in `Clothing Metadata Settings` (Admin selects ordered metadata fields to auto-generate `item_name`).

@@ -256,10 +256,45 @@ def after_install():
                     "collapsible": 1,
                 },
                 {
+                    "fieldname": "custom_clothing_category",
+                    "label": "Category",
+                    "fieldtype": "Select",
+                    "options": "\nBottom\nTop",
+                    "insert_after": "custom_clothing_metadata_section",
+                },
+                {
+                    "fieldname": "custom_clothing_product_type",
+                    "label": "Product Type",
+                    "fieldtype": "Select",
+                    "options": "\nDenim\nTravellers Pant\nBoxer Shorts\nCargo Chino\nCargo\nShirt\nT-Shirt",
+                    "insert_after": "custom_clothing_category",
+                },
+                {
+                    "fieldname": "custom_clothing_size",
+                    "label": "Size",
+                    "fieldtype": "Select",
+                    "options": "\n30\n32\n34\n36\n38\n40\nS\nM\nL\nXL\nXXL\n3XL",
+                    "insert_after": "custom_clothing_product_type",
+                },
+                {
+                    "fieldname": "custom_clothing_fit",
+                    "label": "Fit",
+                    "fieldtype": "Select",
+                    "options": "\nFlare\nCore\nSculp\nRelax\nSlim\nRegular",
+                    "insert_after": "custom_clothing_size",
+                },
+                {
+                    "fieldname": "custom_clothing_pattern",
+                    "label": "Pattern",
+                    "fieldtype": "Select",
+                    "options": "\nPlain Weave\nKnit Weave\n3x1 Weave\nDobby Weave\nSlub Weave\nPlain\nPrint\nChecked\nStriped",
+                    "insert_after": "custom_clothing_fit",
+                },
+                {
                     "fieldname": "custom_clothing_style_code",
                     "label": "Style Code",
                     "fieldtype": "Data",
-                    "insert_after": "custom_clothing_metadata_section",
+                    "insert_after": "custom_clothing_pattern",
                 },
                 {
                     "fieldname": "custom_clothing_collection",
@@ -274,16 +309,10 @@ def after_install():
                     "insert_after": "custom_clothing_collection",
                 },
                 {
-                    "fieldname": "custom_clothing_fit",
-                    "label": "Fit",
-                    "fieldtype": "Data",
-                    "insert_after": "custom_clothing_fabric",
-                },
-                {
                     "fieldname": "custom_clothing_season",
                     "label": "Season",
                     "fieldtype": "Data",
-                    "insert_after": "custom_clothing_fit",
+                    "insert_after": "custom_clothing_fabric",
                 },
             ],
             "Sales Order": [
@@ -483,3 +512,7 @@ def after_migrate():
     ensure_sales_erp_sidebar()
     ensure_sales_operational_permissions_and_filters()
     grant_admin_privileges_to_business_admin()
+    from sales_erp.clothing_metadata import seed_default_clothing_metadata, sync_item_metadata_select_options
+
+    seed_default_clothing_metadata()
+    sync_item_metadata_select_options()
