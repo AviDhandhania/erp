@@ -1,6 +1,16 @@
 frappe.ui.form.on("Item", {
     refresh(frm) {
         _refresh_clothing_metadata_options(frm);
+        if (
+            frappe.user.has_role("System Manager") ||
+            frappe.user.has_role("Clothing Business Administrator")
+        ) {
+            frm.add_custom_button(
+                __("Clothing Metadata Settings"),
+                () => frappe.set_route("Form", "Clothing Metadata Settings"),
+                __("Clothing Metadata")
+            );
+        }
     },
     custom_clothing_category(frm) {
         _refresh_clothing_metadata_options(frm);
