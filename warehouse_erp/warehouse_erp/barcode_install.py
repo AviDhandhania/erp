@@ -56,18 +56,6 @@ def _create_custom_fields():
                 "fieldtype": "Column Break",
                 "insert_after": "custom_article_number",
             },
-            {
-                "fieldname": "custom_mrp",
-                "label": "MRP (Max Retail Price)",
-                "fieldtype": "Currency",
-                "insert_after": "custom_barcode_col_break",
-            },
-            {
-                "fieldname": "custom_packed_on_date",
-                "label": "Packed On Date",
-                "fieldtype": "Date",
-                "insert_after": "custom_mrp",
-            },
         ],
         "Purchase Receipt Item": [
             {

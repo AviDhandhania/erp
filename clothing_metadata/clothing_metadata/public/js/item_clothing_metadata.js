@@ -1,6 +1,7 @@
 frappe.ui.form.on("Item", {
     refresh(frm) {
         _refresh_clothing_metadata_options(frm);
+        _prefill_article_and_item_code(frm);
         if (
             frappe.user.has_role("System Manager") ||
             frappe.user.has_role("Clothing Business Administrator")
@@ -29,6 +30,24 @@ frappe.ui.form.on("Item", {
         _update_auto_item_name(frm);
     },
 });
+
+function _prefill_article_and_item_code(frm) {
+    if (!frm.is_new() || frm.doc.variant_of) return;
+    if (frm.doc.custom_article_number && frm.doc.item_code) return;
+    frappe.call({
+        method: "clothing_metadata.taxonomy.preview_next_article_number",
+        callback(r) {
+            const nextCode = r.message;
+            if (!nextCode) return;
+            if (!frm.doc.custom_article_number) {
+                frm.set_value("custom_article_number", nextCode);
+            }
+            if (!frm.doc.item_code) {
+                frm.set_value("item_code", nextCode);
+            }
+        },
+    });
+}
 
 function _update_auto_item_name(frm) {
     if (frm.doc.variant_of) return;

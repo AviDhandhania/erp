@@ -214,6 +214,14 @@ def on_item_validate(doc, method=None):
 
 
 @frappe.whitelist()
+def preview_next_article_number() -> str:
+    """Return the next sequential Article Number (e.g. ART-0001) without consuming the counter."""
+    row = frappe.db.sql("SELECT current FROM `tabSeries` WHERE name = %s", ("ART-",))
+    current = cint(row[0][0]) if row else 0
+    return f"ART-{current + 1:04d}"
+
+
+@frappe.whitelist()
 def preview_item_name(doc: str | dict) -> str:
     """Return the auto-generated Item Name for an unsaved Item form."""
     if isinstance(doc, str):
