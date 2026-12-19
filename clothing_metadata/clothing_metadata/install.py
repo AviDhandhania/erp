@@ -28,7 +28,7 @@ def ensure_item_clothing_metadata_fields():
                     "label": "Clothing Metadata",
                     "fieldtype": "Section Break",
                     "insert_after": "custom_clothing_product_images",
-                    "collapsible": 1,
+                    "collapsible": 0,
                 },
                 {
                     "fieldname": "custom_clothing_category",
