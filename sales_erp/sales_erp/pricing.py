@@ -223,7 +223,7 @@ def get_product_pricing(search=None, price_list=None, page=1, page_size=12):
         query["or_filters"] = {
             "name": ["like", pattern],
             "item_name": ["like", pattern],
-            "custom_clothing_style_code": ["like", pattern],
+            "custom_article_number": ["like", pattern],
         }
     templates = frappe.get_list(**query)
     has_more = len(templates) > page_size

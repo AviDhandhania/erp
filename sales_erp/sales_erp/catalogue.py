@@ -14,10 +14,10 @@ PAGE_SIZE = 12
 MAX_PAGE_SIZE = 24
 MAX_SEARCH_LENGTH = 80
 METADATA_FIELDS = {
-    "collection": "custom_clothing_collection",
-    "fabric": "custom_clothing_fabric",
+    "category": "custom_clothing_category",
+    "product_type": "custom_clothing_product_type",
     "fit": "custom_clothing_fit",
-    "season": "custom_clothing_season",
+    "pattern": "custom_clothing_pattern",
 }
 
 
@@ -167,30 +167,40 @@ def _templates(
         if metadata and metadata.get(key):
             filters[fieldname] = metadata[key]
     kwargs = {}
+    meta = frappe.get_meta("Item")
     if search:
         pattern = f"%{search}%"
-        kwargs["or_filters"] = {
+        or_filters = {
             "name": ["like", pattern],
             "item_name": ["like", pattern],
-            "custom_clothing_style_code": ["like", pattern],
         }
+        if meta.has_field("custom_article_number"):
+            or_filters["custom_article_number"] = ["like", pattern]
+        kwargs["or_filters"] = or_filters
+
+    fields = [
+        "name",
+        "item_name",
+        "item_group",
+        "brand",
+        "description",
+        "image",
+        "stock_uom",
+    ]
+    for opt_field in (
+        "custom_article_number",
+        "custom_clothing_category",
+        "custom_clothing_product_type",
+        "custom_clothing_fit",
+        "custom_clothing_pattern",
+    ):
+        if meta.has_field(opt_field):
+            fields.append(opt_field)
+
     return frappe.get_list(
         "Item",
         filters=filters,
-        fields=[
-            "name",
-            "item_name",
-            "item_group",
-            "brand",
-            "description",
-            "image",
-            "stock_uom",
-            "custom_clothing_style_code",
-            "custom_clothing_collection",
-            "custom_clothing_fabric",
-            "custom_clothing_fit",
-            "custom_clothing_season",
-        ],
+        fields=fields,
         order_by="item_name asc, name asc",
         start=start,
         limit=page_size + 1,
@@ -307,11 +317,11 @@ def get_catalogue(
                 "item_name": template.item_name,
                 "item_group": template.item_group,
                 "brand": template.brand,
-                "style_code": template.get("custom_clothing_style_code"),
-                "collection": template.get("custom_clothing_collection"),
-                "fabric": template.get("custom_clothing_fabric"),
+                "style_code": template.get("custom_article_number"),
+                "category": template.get("custom_clothing_category"),
+                "product_type": template.get("custom_clothing_product_type"),
                 "fit": template.get("custom_clothing_fit"),
-                "season": template.get("custom_clothing_season"),
+                "pattern": template.get("custom_clothing_pattern"),
                 "description": template.description,
                 "image": template.image,
                 "images": images,
