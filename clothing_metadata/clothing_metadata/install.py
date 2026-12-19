@@ -58,30 +58,6 @@ def ensure_item_clothing_metadata_fields():
                     "options": "\nPlain Weave\nKnit Weave\n3x1 Weave\nDobby Weave\nSlub Weave\nPlain\nPrint\nChecked\nStriped",
                     "insert_after": "custom_clothing_fit",
                 },
-                {
-                    "fieldname": "custom_clothing_style_code",
-                    "label": "Style Code",
-                    "fieldtype": "Data",
-                    "insert_after": "custom_clothing_pattern",
-                },
-                {
-                    "fieldname": "custom_clothing_collection",
-                    "label": "Collection",
-                    "fieldtype": "Data",
-                    "insert_after": "custom_clothing_style_code",
-                },
-                {
-                    "fieldname": "custom_clothing_fabric",
-                    "label": "Fabric",
-                    "fieldtype": "Data",
-                    "insert_after": "custom_clothing_collection",
-                },
-                {
-                    "fieldname": "custom_clothing_season",
-                    "label": "Season",
-                    "fieldtype": "Data",
-                    "insert_after": "custom_clothing_fabric",
-                },
             ]
         },
         update=True,

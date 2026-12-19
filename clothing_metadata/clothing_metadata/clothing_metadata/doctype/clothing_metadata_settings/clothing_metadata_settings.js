@@ -50,10 +50,6 @@ function _get_all_naming_tokens(frm) {
         { key: "custom_clothing_product_type", label: "Product Type", sample: "Denim" },
         { key: "custom_clothing_fit", label: "Fit", sample: "Flare" },
         { key: "custom_clothing_pattern", label: "Pattern", sample: "Plain Weave" },
-        { key: "custom_clothing_style_code", label: "Style Code", sample: "RMNJ-0034" },
-        { key: "custom_clothing_collection", label: "Collection", sample: "AW26" },
-        { key: "custom_clothing_fabric", label: "Fabric", sample: "Cotton" },
-        { key: "custom_clothing_season", label: "Season", sample: "Winter" },
     ];
     const seen = new Set(base.map((t) => t.key));
     (frm.doc.options || []).forEach((r) => {

@@ -28,18 +28,6 @@ frappe.ui.form.on("Item", {
     custom_clothing_pattern(frm) {
         _update_auto_item_name(frm);
     },
-    custom_clothing_style_code(frm) {
-        _update_auto_item_name(frm);
-    },
-    custom_clothing_collection(frm) {
-        _update_auto_item_name(frm);
-    },
-    custom_clothing_fabric(frm) {
-        _update_auto_item_name(frm);
-    },
-    custom_clothing_season(frm) {
-        _update_auto_item_name(frm);
-    },
 });
 
 function _update_auto_item_name(frm) {
