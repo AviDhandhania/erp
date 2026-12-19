@@ -60,20 +60,42 @@ def seed_default_clothing_metadata() -> None:
     settings.save(ignore_permissions=True)
 
 
+def slugify_field_key(field_key: str) -> str:
+    """Convert any free-form field name (e.g. 'Sleeve Type') to a safe Item custom fieldname."""
+    import re
+
+    slug = re.sub(r"[^a-z0-9]+", "_", str(field_key or "").strip().lower()).strip("_")
+    return f"custom_clothing_{slug}" if slug else ""
+
+
+def _get_all_field_keys() -> list[str]:
+    keys: list[str] = list(FIELD_KEY_TO_ITEM_FIELD.keys())
+    if not frappe.db.exists("DocType", "Clothing Metadata Settings"):
+        return keys
+    settings = frappe.get_single("Clothing Metadata Settings")
+    for row in settings.get("options") or []:
+        fk = (row.get("field_key") or "").strip()
+        if fk and fk not in keys:
+            keys.append(fk)
+    return keys
+
+
 def _get_options_by_field(category: str | None = None) -> dict[str, list[str]]:
-    result: dict[str, list[str]] = {k: [] for k in FIELD_KEY_TO_ITEM_FIELD}
+    keys = _get_all_field_keys()
+    result: dict[str, list[str]] = {k: [] for k in keys}
     if not frappe.db.exists("DocType", "Clothing Metadata Settings"):
         return result
     settings = frappe.get_single("Clothing Metadata Settings")
     for row in settings.get("options") or []:
         if not cint(row.get("enabled")):
             continue
-        fk = row.get("field_key")
+        fk = (row.get("field_key") or "").strip()
         val = (row.get("value") or "").strip()
         row_cat = (row.get("category") or "All").strip()
-        if fk not in result or not val:
+        if not fk or not val:
             continue
-        if category and fk != "Category" and row_cat not in ("All", category):
+        result.setdefault(fk, [])
+        if category and fk != "Category" and row_cat.lower() not in ("all", category.lower()):
             continue
         if val not in result[fk]:
             result[fk].append(val)
@@ -81,24 +103,55 @@ def _get_options_by_field(category: str | None = None) -> dict[str, list[str]]:
 
 
 def sync_item_metadata_select_options() -> None:
-    """Sync Select options on Item's custom_clothing_* fields from Clothing Metadata Settings."""
+    """Dynamically create missing Custom Fields on Item and sync Select options from Clothing Metadata Settings."""
+    from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
     grouped = _get_options_by_field(category=None)
-    for field_key, item_field in FIELD_KEY_TO_ITEM_FIELD.items():
-        if not frappe.db.exists("Custom Field", {"dt": "Item", "fieldname": item_field}):
+    to_create: list[dict] = []
+    insert_after = "custom_clothing_pattern" if frappe.db.exists("Custom Field", {"dt": "Item", "fieldname": "custom_clothing_pattern"}) else "custom_clothing_metadata_section"
+
+    for field_key, values in grouped.items():
+        item_field = FIELD_KEY_TO_ITEM_FIELD.get(field_key) or slugify_field_key(field_key)
+        if not item_field:
             continue
-        options_str = "\n".join([""] + grouped.get(field_key, []))
-        frappe.db.set_value(
-            "Custom Field",
-            {"dt": "Item", "fieldname": item_field},
-            {"fieldtype": "Select", "options": options_str},
-        )
+        options_str = "\n".join([""] + values)
+        if frappe.db.exists("Custom Field", {"dt": "Item", "fieldname": item_field}):
+            frappe.db.set_value(
+                "Custom Field",
+                {"dt": "Item", "fieldname": item_field},
+                {"fieldtype": "Select", "options": options_str, "label": field_key},
+            )
+        else:
+            to_create.append(
+                {
+                    "fieldname": item_field,
+                    "label": field_key,
+                    "fieldtype": "Select",
+                    "options": options_str,
+                    "insert_after": insert_after,
+                }
+            )
+            insert_after = item_field
+
+    if to_create:
+        create_custom_fields({"Item": to_create}, update=True)
     frappe.clear_cache(doctype="Item")
 
 
 @frappe.whitelist()
 def get_clothing_metadata_options(category: str | None = None) -> dict[str, list[str]]:
-    """Return enabled Clothing Metadata options, optionally filtered by Category (Bottom / Top)."""
+    """Return enabled Clothing Metadata options for all dynamic fields, optionally filtered by Category."""
     return _get_options_by_field(category=(category or "").strip() or None)
+
+
+@frappe.whitelist()
+def get_dynamic_metadata_field_map() -> dict[str, str]:
+    """Return mapping of free-form field_key -> Item custom fieldname for all configured fields."""
+    return {
+        fk: (FIELD_KEY_TO_ITEM_FIELD.get(fk) or slugify_field_key(fk))
+        for fk in _get_all_field_keys()
+        if (FIELD_KEY_TO_ITEM_FIELD.get(fk) or slugify_field_key(fk))
+    }
 
 
 _TOKEN_RE_PATTERN = r"\{([a-zA-Z0-9_]+)\}"

@@ -58,21 +58,21 @@ function _update_auto_item_name(frm) {
 function _refresh_clothing_metadata_options(frm) {
     const category = frm.doc.custom_clothing_category || "";
     frappe.call({
-        method: "clothing_metadata.taxonomy.get_clothing_metadata_options",
-        args: { category },
-        callback(r) {
-            const opts = r.message || {};
-            const map = {
-                "Category": "custom_clothing_category",
-                "Product Type": "custom_clothing_product_type",
-                "Fit": "custom_clothing_fit",
-                "Pattern": "custom_clothing_pattern",
-            };
-            for (const [key, fieldname] of Object.entries(map)) {
-                if (!frm.fields_dict[fieldname]) continue;
-                const values = opts[key] || [];
-                frm.set_df_property(fieldname, "options", ["", ...values].join("\n"));
-            }
+        method: "clothing_metadata.taxonomy.get_dynamic_metadata_field_map",
+        callback(mapRes) {
+            const fieldMap = mapRes.message || {};
+            frappe.call({
+                method: "clothing_metadata.taxonomy.get_clothing_metadata_options",
+                args: { category },
+                callback(r) {
+                    const opts = r.message || {};
+                    for (const [key, fieldname] of Object.entries(fieldMap)) {
+                        if (!frm.fields_dict[fieldname]) continue;
+                        const values = opts[key] || [];
+                        frm.set_df_property(fieldname, "options", ["", ...values].join("\n"));
+                    }
+                },
+            });
         },
     });
 }

@@ -13,19 +13,17 @@
  "fields": [
   {
    "fieldname": "field_key",
-   "fieldtype": "Select",
+   "fieldtype": "Data",
    "in_list_view": 1,
-   "label": "Field",
-   "options": "Category\nProduct Type\nFit\nPattern",
+   "label": "Field Name",
    "reqd": 1
   },
   {
    "default": "All",
    "fieldname": "category",
-   "fieldtype": "Select",
+   "fieldtype": "Data",
    "in_list_view": 1,
-   "label": "Category Scope",
-   "options": "All\nBottom\nTop"
+   "label": "Category Scope"
   },
   {
    "fieldname": "value",

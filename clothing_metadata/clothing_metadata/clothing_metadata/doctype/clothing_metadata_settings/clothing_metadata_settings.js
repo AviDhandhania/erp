@@ -14,34 +14,77 @@ frappe.ui.form.on("Clothing Metadata Settings", {
     },
 });
 
-const _NAMING_TOKENS = [
-    { key: "brand", label: "Brand", sample: "ROMAIN" },
-    { key: "custom_clothing_category", label: "Category", sample: "Bottom" },
-    { key: "custom_clothing_product_type", label: "Product Type", sample: "Denim" },
-    { key: "custom_clothing_fit", label: "Fit", sample: "Flare" },
-    { key: "custom_clothing_pattern", label: "Pattern", sample: "Plain Weave" },
-    { key: "custom_clothing_style_code", label: "Style Code", sample: "RMNJ-0034" },
-    { key: "custom_clothing_collection", label: "Collection", sample: "AW26" },
-    { key: "custom_clothing_fabric", label: "Fabric", sample: "Cotton" },
-    { key: "custom_clothing_season", label: "Season", sample: "Winter" },
-];
+frappe.ui.form.on("Clothing Metadata Option", {
+    options_add(frm) {
+        _render_metadata_quick_editor(frm);
+        _render_naming_builder(frm);
+    },
+    options_remove(frm) {
+        _render_metadata_quick_editor(frm);
+        _render_naming_builder(frm);
+    },
+    field_key(frm) {
+        _render_metadata_quick_editor(frm);
+        _render_naming_builder(frm);
+    },
+    category(frm) {
+        _render_metadata_quick_editor(frm);
+    },
+    value(frm) {
+        _render_metadata_quick_editor(frm);
+    },
+    enabled(frm) {
+        _render_metadata_quick_editor(frm);
+    },
+});
+
+function _slugify_field_key(fieldKey) {
+    const slug = String(fieldKey || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+    return slug ? `custom_clothing_${slug}` : "";
+}
+
+function _get_all_naming_tokens(frm) {
+    const base = [
+        { key: "brand", label: "Brand", sample: "ROMAIN" },
+        { key: "custom_clothing_category", label: "Category", sample: "Bottom" },
+        { key: "custom_clothing_product_type", label: "Product Type", sample: "Denim" },
+        { key: "custom_clothing_fit", label: "Fit", sample: "Flare" },
+        { key: "custom_clothing_pattern", label: "Pattern", sample: "Plain Weave" },
+        { key: "custom_clothing_style_code", label: "Style Code", sample: "RMNJ-0034" },
+        { key: "custom_clothing_collection", label: "Collection", sample: "AW26" },
+        { key: "custom_clothing_fabric", label: "Fabric", sample: "Cotton" },
+        { key: "custom_clothing_season", label: "Season", sample: "Winter" },
+    ];
+    const seen = new Set(base.map((t) => t.key));
+    (frm.doc.options || []).forEach((r) => {
+        const fk = (r.field_key || "").trim();
+        if (!fk) return;
+        const key = _slugify_field_key(fk);
+        if (key && !seen.has(key)) {
+            seen.add(key);
+            base.push({ key, label: fk, sample: r.value || fk });
+        }
+    });
+    return base;
+}
 
 function _render_naming_builder(frm) {
     const wrapper = frm.fields_dict.naming_builder_html && frm.fields_dict.naming_builder_html.$wrapper;
     if (!wrapper) return;
     const e = frappe.utils.escape_html;
+    const tokens = _get_all_naming_tokens(frm);
     const tmpl = frm.doc.naming_template || "";
     const sep = frm.doc.naming_separator != null && frm.doc.naming_separator !== "" ? frm.doc.naming_separator : " ";
 
     const sampleMap = {};
-    _NAMING_TOKENS.forEach((t) => { sampleMap[t.key] = t.sample; });
+    tokens.forEach((t) => { sampleMap[t.key] = t.sample; });
     const matches = tmpl.match(/\{([a-zA-Z0-9_]+)\}/g) || [];
     const previewParts = matches
         .map((m) => sampleMap[m.slice(1, -1)] || "")
         .filter((v) => v);
     const preview = previewParts.join(sep);
 
-    const buttons = _NAMING_TOKENS
+    const buttons = tokens
         .map(
             (t) => `<button type="button" class="btn btn-xs btn-default cm-token-btn" data-token="{${e(t.key)}}">+ ${e(t.label)}</button>`
         )
@@ -79,20 +122,34 @@ function _render_metadata_quick_editor(frm) {
     const e = frappe.utils.escape_html;
     const rows = frm.doc.options || [];
 
-    const groups = [
-        { title: "Categories", field_key: "Category", category: "All", placeholder: "e.g. Accessories" },
-        { title: "Bottom — Product Types", field_key: "Product Type", category: "Bottom", placeholder: "e.g. Joggers" },
-        { title: "Top — Product Types", field_key: "Product Type", category: "Top", placeholder: "e.g. Hoodie" },
-        { title: "Bottom — Fits", field_key: "Fit", category: "Bottom", placeholder: "e.g. Tapered" },
-        { title: "Top — Fits", field_key: "Fit", category: "Top", placeholder: "e.g. Oversized" },
-        { title: "Bottom — Patterns", field_key: "Pattern", category: "Bottom", placeholder: "e.g. Twill Weave" },
-        { title: "Top — Patterns", field_key: "Pattern", category: "Top", placeholder: "e.g. Solid" },
-    ];
+    // Dynamically discover every (field_key, category) group in options
+    const groupMap = new Map();
+    const ensureGroup = (fk, cat) => {
+        const key = `${fk}|||${cat}`;
+        if (!groupMap.has(key)) {
+            groupMap.set(key, {
+                field_key: fk,
+                category: cat,
+                title: cat && cat !== "All" ? `${cat} — ${fk}` : fk,
+            });
+        }
+    };
+
+    ensureGroup("Category", "All");
+    rows.forEach((r) => {
+        const fk = (r.field_key || "").trim();
+        const cat = (r.category || "All").trim() || "All";
+        if (fk) ensureGroup(fk, cat);
+    });
+
+    const groups = Array.from(groupMap.values());
 
     const cards = groups
         .map((g, idx) => {
             const items = rows.filter(
-                (r) => r.field_key === g.field_key && (r.category || "All") === g.category
+                (r) =>
+                    (r.field_key || "").trim() === g.field_key &&
+                    ((r.category || "All").trim() || "All") === g.category
             );
             const pills = items.length
                 ? items
@@ -114,7 +171,7 @@ function _render_metadata_quick_editor(frm) {
                         ${pills}
                     </div>
                     <div style="display:flex;gap:6px;">
-                        <input type="text" class="form-control input-sm cm-input" data-idx="${idx}" placeholder="${e(g.placeholder)}" style="flex:1;" />
+                        <input type="text" class="form-control input-sm cm-input" data-idx="${idx}" placeholder="${__("Add value...")}" style="flex:1;" />
                         <button type="button" class="btn btn-sm btn-primary cm-add" data-idx="${idx}">${__("Add")}</button>
                     </div>
                 </div>`;
@@ -122,11 +179,18 @@ function _render_metadata_quick_editor(frm) {
         .join("");
 
     wrapper.html(`
-        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:12px;margin:8px 0 4px;">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px;margin:8px 0 12px;border:1px dashed var(--border-color);border-radius:8px;background:var(--subtle-fg);">
+            <span style="font-weight:600;font-size:12px;">${__("Add New Field:")}</span>
+            <input type="text" class="form-control input-sm cm-new-field" placeholder="${__("Field Name (e.g. Wash, GSM, Collar)")}" style="width:220px;" />
+            <input type="text" class="form-control input-sm cm-new-cat" value="All" placeholder="${__("Category (All / Bottom / Top)")}" style="width:160px;" />
+            <input type="text" class="form-control input-sm cm-new-val" placeholder="${__("First Value (e.g. Stone Wash)")}" style="width:200px;" />
+            <button type="button" class="btn btn-sm btn-success cm-add-field">${__("+ Create Field")}</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:12px;margin:4px 0;">
             ${cards}
         </div>
         <div class="text-muted" style="font-size:11px;margin:8px 0 12px;">
-            ${__("Tip: Type a value and press Enter to add it quickly. Click Save when done to update all Item dropdowns.")}
+            ${__("Tip: Add any custom field name above or in the Advanced Table View below. Click Save to automatically create/update the dropdowns on Item and in the Naming Culture Builder.")}
         </div>
     `);
 
@@ -137,8 +201,8 @@ function _render_metadata_quick_editor(frm) {
         if (!val) return;
         const exists = (frm.doc.options || []).some(
             (r) =>
-                r.field_key === g.field_key &&
-                (r.category || "All") === g.category &&
+                (r.field_key || "").trim().toLowerCase() === g.field_key.toLowerCase() &&
+                ((r.category || "All").trim() || "All").toLowerCase() === g.category.toLowerCase() &&
                 String(r.value || "").trim().toLowerCase() === val.toLowerCase()
         );
         if (exists) {
@@ -146,7 +210,7 @@ function _render_metadata_quick_editor(frm) {
             input.val("").focus();
             return;
         }
-        const row = frm.add_child("options", {
+        frm.add_child("options", {
             field_key: g.field_key,
             category: g.category,
             value: val,
@@ -155,6 +219,7 @@ function _render_metadata_quick_editor(frm) {
         frm.refresh_field("options");
         frm.dirty();
         _render_metadata_quick_editor(frm);
+        _render_naming_builder(frm);
         wrapper.find(`.cm-input[data-idx="${idx}"]`).focus();
     };
 
@@ -169,13 +234,35 @@ function _render_metadata_quick_editor(frm) {
         }
     });
 
-    wrapper.find(".cm-remove").on("click", function (ev) {
-        ev.preventDefault();
-        const rowName = $(this).data("name");
-        const remaining = (frm.doc.options || []).filter((r) => r.name !== rowName);
-        frm.doc.options = remaining;
+    wrapper.find(".cm-add-field").on("click", function () {
+        const fk = (wrapper.find(".cm-new-field").val() || "").trim();
+        const cat = (wrapper.find(".cm-new-cat").val() || "All").trim() || "All";
+        const val = (wrapper.find(".cm-new-val").val() || "").trim();
+        if (!fk || !val) {
+            frappe.show_alert({ message: __("Please enter both a Field Name and a first Value."), indicator: "orange" });
+            return;
+        }
+        frm.add_child("options", {
+            field_key: fk,
+            category: cat,
+            value: val,
+            enabled: 1,
+        });
         frm.refresh_field("options");
         frm.dirty();
         _render_metadata_quick_editor(frm);
+        _render_naming_builder(frm);
+    });
+
+    wrapper.find(".cm-remove").on("click", function (ev) {
+        ev.preventDefault();
+        const rowName = $(this).data("name");
+        const idx = (frm.doc.options || []).findIndex((r) => r.name === rowName);
+        if (idx >= 0) {
+            frm.get_field("options").grid.grid_rows[idx].remove();
+        }
+        frm.dirty();
+        _render_metadata_quick_editor(frm);
+        _render_naming_builder(frm);
     });
 }
