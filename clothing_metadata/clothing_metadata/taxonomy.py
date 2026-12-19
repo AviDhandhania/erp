@@ -183,8 +183,24 @@ def generate_item_name_from_doc(doc_or_dict, template: str | None = None, separa
     return separator.join(parts)
 
 
+def on_item_before_insert(doc, method=None):
+    """Auto-generate Article Number and Item Code for new non-variant Items if left blank."""
+    from frappe.model.naming import make_autoname
+
+    if not doc.get("variant_of") and not (doc.get("custom_article_number") or "").strip():
+        doc.custom_article_number = make_autoname("ART-.####")
+    if not (doc.get("item_code") or "").strip() and doc.get("custom_article_number"):
+        doc.item_code = doc.custom_article_number
+
+
 def on_item_validate(doc, method=None):
-    """Auto-generate item_name from Clothing Metadata Naming Culture for non-variant Items."""
+    """Auto-generate Article Number, Item Code, and item_name from Clothing Metadata Naming Culture."""
+    if not doc.get("variant_of") and not (doc.get("custom_article_number") or "").strip():
+        from frappe.model.naming import make_autoname
+
+        doc.custom_article_number = make_autoname("ART-.####")
+    if not (doc.get("item_code") or "").strip() and doc.get("custom_article_number"):
+        doc.item_code = doc.custom_article_number
     if doc.get("variant_of"):
         return
     if not frappe.db.exists("DocType", "Clothing Metadata Settings"):

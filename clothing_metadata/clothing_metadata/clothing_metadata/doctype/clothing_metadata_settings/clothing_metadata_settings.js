@@ -50,6 +50,7 @@ function _slugify_field_key(fieldKey) {
 function _get_all_naming_tokens(frm) {
     const base = [
         { key: "brand", label: "Brand", sample: "ROMAIN" },
+        { key: "custom_article_number", label: "Article Number", sample: "ART-0001" },
         { key: "custom_clothing_category", label: "Category", sample: "Bottom" },
         { key: "custom_clothing_product_type", label: "Product Type", sample: "Denim" },
         { key: "custom_clothing_fit", label: "Fit", sample: "Flare" },

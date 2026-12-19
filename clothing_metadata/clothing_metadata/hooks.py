@@ -19,6 +19,7 @@ doctype_js = {
 
 doc_events = {
 	"Item": {
+		"before_insert": "clothing_metadata.taxonomy.on_item_before_insert",
 		"validate": "clothing_metadata.taxonomy.on_item_validate",
 	},
 }
