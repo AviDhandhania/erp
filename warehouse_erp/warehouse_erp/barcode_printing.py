@@ -156,7 +156,7 @@ def _get_label_payload(item_code: str | None = None, barcode: str | None = None)
         "item_name": item_doc.item_name,
         "brand": item_doc.brand or "",
         "item_group": item_doc.item_group or "",
-        "article_number": meta["article_number"],
+        "article_number": (item_doc.get("custom_article_number") or meta["article_number"] or "").strip(),
         "size": meta["size"] or "-",
         "colour": meta["colour"] or "-",
         "mrp": mrp,
