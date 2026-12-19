@@ -183,24 +183,45 @@ def generate_item_name_from_doc(doc_or_dict, template: str | None = None, separa
     return separator.join(parts)
 
 
-def on_item_before_insert(doc, method=None):
-    """Auto-generate Article Number and Item Code for new non-variant Items if left blank."""
+def _get_article_prefix() -> str:
+    if frappe.db.exists("DocType", "Clothing Metadata Settings"):
+        prefix = (frappe.db.get_single_value("Clothing Metadata Settings", "article_number_prefix") or "").strip()
+        if prefix:
+            return prefix
+    return "ART-"
+
+
+def _generate_next_article_number() -> str:
     from frappe.model.naming import make_autoname
 
+    prefix = _get_article_prefix()
+    return make_autoname(f"{prefix}.####")
+
+
+def _generate_item_code(doc) -> str:
+    if frappe.db.exists("DocType", "Clothing Metadata Settings"):
+        tmpl = (frappe.db.get_single_value("Clothing Metadata Settings", "item_code_template") or "").strip()
+        if tmpl and tmpl != "{custom_article_number}":
+            generated = generate_item_name_from_doc(doc, template=tmpl, separator="-")
+            if generated:
+                return generated
+    return (doc.get("custom_article_number") or "").strip()
+
+
+def on_item_before_insert(doc, method=None):
+    """Auto-generate Article Number and Item Code for new non-variant Items if left blank."""
     if not doc.get("variant_of") and not (doc.get("custom_article_number") or "").strip():
-        doc.custom_article_number = make_autoname("ART-.####")
+        doc.custom_article_number = _generate_next_article_number()
     if not (doc.get("item_code") or "").strip() and doc.get("custom_article_number"):
-        doc.item_code = doc.custom_article_number
+        doc.item_code = _generate_item_code(doc)
 
 
 def on_item_validate(doc, method=None):
     """Auto-generate Article Number, Item Code, and item_name from Clothing Metadata Naming Culture."""
     if not doc.get("variant_of") and not (doc.get("custom_article_number") or "").strip():
-        from frappe.model.naming import make_autoname
-
-        doc.custom_article_number = make_autoname("ART-.####")
+        doc.custom_article_number = _generate_next_article_number()
     if not (doc.get("item_code") or "").strip() and doc.get("custom_article_number"):
-        doc.item_code = doc.custom_article_number
+        doc.item_code = _generate_item_code(doc)
     if doc.get("variant_of"):
         return
     if not frappe.db.exists("DocType", "Clothing Metadata Settings"):
@@ -215,10 +236,11 @@ def on_item_validate(doc, method=None):
 
 @frappe.whitelist()
 def preview_next_article_number() -> str:
-    """Return the next sequential Article Number (e.g. ART-0001) without consuming the counter."""
-    row = frappe.db.sql("SELECT current FROM `tabSeries` WHERE name = %s", ("ART-",))
+    """Return the next sequential Article Number using configured prefix without consuming the counter."""
+    prefix = _get_article_prefix()
+    row = frappe.db.sql("SELECT current FROM `tabSeries` WHERE name = %s", (prefix,))
     current = cint(row[0][0]) if row else 0
-    return f"ART-{current + 1:04d}"
+    return f"{prefix}{current + 1:04d}"
 
 
 @frappe.whitelist()

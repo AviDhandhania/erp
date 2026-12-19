@@ -8,6 +8,8 @@
   "quick_editor_html",
   "naming_section",
   "enable_auto_item_naming",
+  "article_number_prefix",
+  "item_code_template",
   "naming_separator",
   "naming_template",
   "naming_builder_html",
@@ -36,6 +38,20 @@
    "fieldname": "enable_auto_item_naming",
    "fieldtype": "Check",
    "label": "Auto-Generate Item Name from Clothing Metadata"
+  },
+  {
+   "default": "ART-",
+   "description": "Prefix for auto-generated Article Numbers (e.g. ART- gives ART-0001, RMNJ- gives RMNJ-0001).",
+   "fieldname": "article_number_prefix",
+   "fieldtype": "Data",
+   "label": "Article Number Prefix"
+  },
+  {
+   "default": "{custom_article_number}",
+   "description": "Template for auto-generated Item Code (e.g. {custom_article_number} or {brand}-{custom_clothing_product_type}-{custom_article_number}).",
+   "fieldname": "item_code_template",
+   "fieldtype": "Data",
+   "label": "Item Code Template"
   },
   {
    "default": " ",
