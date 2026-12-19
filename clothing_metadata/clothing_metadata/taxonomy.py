@@ -41,23 +41,8 @@ DEFAULT_METADATA_OPTIONS: list[tuple[str, str, str]] = [
 
 
 def seed_default_clothing_metadata() -> None:
-    """Seed Clothing Metadata Settings with the standard taxonomy if empty."""
-    if not frappe.db.exists("DocType", "Clothing Metadata Settings"):
-        return
-    settings = frappe.get_single("Clothing Metadata Settings")
-    if settings.get("options"):
-        return
-    for field_key, category, value in DEFAULT_METADATA_OPTIONS:
-        settings.append(
-            "options",
-            {
-                "field_key": field_key,
-                "category": category,
-                "value": value,
-                "enabled": 1,
-            },
-        )
-    settings.save(ignore_permissions=True)
+    """No-op: Clothing Metadata starts empty so Admin defines all fields and values."""
+    return
 
 
 def slugify_field_key(field_key: str) -> str:
