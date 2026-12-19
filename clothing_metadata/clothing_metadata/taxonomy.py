@@ -143,19 +143,34 @@ _TOKEN_RE_PATTERN = r"\{([a-zA-Z0-9_]+)\}"
 
 
 def generate_item_name_from_doc(doc_or_dict, template: str | None = None, separator: str | None = None) -> str:
-    """Build an Item Name from Clothing Metadata fields using the configured Naming Culture template."""
+    """Build an Item Name from Clothing Metadata fields using the configured Naming Culture template (and abbreviations when set)."""
     import re
 
-    if template is None or separator is None:
-        if not frappe.db.exists("DocType", "Clothing Metadata Settings"):
-            return ""
+    settings = None
+    if frappe.db.exists("DocType", "Clothing Metadata Settings"):
         settings = frappe.get_single("Clothing Metadata Settings")
-        if not cint(settings.get("enable_auto_item_naming")):
+
+    if template is None or separator is None:
+        if not settings or not cint(settings.get("enable_auto_item_naming")):
             return ""
         template = template if template is not None else (settings.get("naming_template") or "")
         separator = separator if separator is not None else (
             settings.get("naming_separator") if settings.get("naming_separator") not in (None, "") else " "
         )
+
+    # Map Item custom fieldname -> {(value_lower): abbreviation}
+    abbr_by_item_field: dict[str, dict[str, str]] = {}
+    if settings:
+        for row in settings.get("options") or []:
+            if not cint(row.get("enabled")):
+                continue
+            fk = (row.get("field_key") or "").strip()
+            val = (row.get("value") or "").strip()
+            abbr = (row.get("abbreviation") or "").strip()
+            if fk and val and abbr:
+                item_field = FIELD_KEY_TO_ITEM_FIELD.get(fk) or slugify_field_key(fk)
+                if item_field:
+                    abbr_by_item_field.setdefault(item_field, {})[val.lower()] = abbr
 
     tokens = re.findall(_TOKEN_RE_PATTERN, template or "")
     parts: list[str] = []
@@ -163,7 +178,8 @@ def generate_item_name_from_doc(doc_or_dict, template: str | None = None, separa
         val = doc_or_dict.get(tok) if isinstance(doc_or_dict, dict) else getattr(doc_or_dict, tok, None)
         clean = str(val or "").strip()
         if clean:
-            parts.append(clean)
+            abbr = abbr_by_item_field.get(tok, {}).get(clean.lower())
+            parts.append(abbr if abbr else clean)
     return separator.join(parts)
 
 

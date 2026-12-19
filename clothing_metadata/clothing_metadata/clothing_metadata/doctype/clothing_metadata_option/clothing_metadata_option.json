@@ -8,6 +8,7 @@
   "field_key",
   "category",
   "value",
+  "abbreviation",
   "enabled"
  ],
  "fields": [
@@ -31,6 +32,12 @@
    "in_list_view": 1,
    "label": "Value",
    "reqd": 1
+  },
+  {
+   "fieldname": "abbreviation",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Abbreviation"
   },
   {
    "default": "1",

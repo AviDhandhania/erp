@@ -33,6 +33,10 @@ frappe.ui.form.on("Clothing Metadata Option", {
     value(frm) {
         _render_metadata_quick_editor(frm);
     },
+    abbreviation(frm) {
+        _render_metadata_quick_editor(frm);
+        _render_naming_builder(frm);
+    },
     enabled(frm) {
         _render_metadata_quick_editor(frm);
     },
@@ -151,9 +155,10 @@ function _render_metadata_quick_editor(frm) {
                 ? items
                       .map((r) => {
                           const disabled = !r.enabled;
+                          const label = r.abbreviation ? `${r.value} (${r.abbreviation})` : r.value;
                           return `
                             <span class="cm-pill" style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;border:1px solid var(--border-color);background:${disabled ? "var(--bg-color)" : "var(--subtle-fg)"};opacity:${disabled ? "0.55" : "1"};">
-                                <span>${e(r.value)}</span>
+                                <span>${e(label)}</span>
                                 <a href="#" class="cm-remove" data-name="${e(r.name)}" title="${__("Remove")}" style="color:var(--text-muted);font-weight:700;text-decoration:none;line-height:1;">&times;</a>
                             </span>`;
                       })
@@ -167,7 +172,8 @@ function _render_metadata_quick_editor(frm) {
                         ${pills}
                     </div>
                     <div style="display:flex;gap:6px;">
-                        <input type="text" class="form-control input-sm cm-input" data-idx="${idx}" placeholder="${__("Add value...")}" style="flex:1;" />
+                        <input type="text" class="form-control input-sm cm-input" data-idx="${idx}" placeholder="${__("Value...")}" style="flex:1;" />
+                        <input type="text" class="form-control input-sm cm-abbr" data-idx="${idx}" placeholder="${__("Abbr")}" style="width:76px;" />
                         <button type="button" class="btn btn-sm btn-primary cm-add" data-idx="${idx}">${__("Add")}</button>
                     </div>
                 </div>`;
@@ -206,10 +212,13 @@ function _render_metadata_quick_editor(frm) {
             input.val("").focus();
             return;
         }
+        const abbrInput = wrapper.find(`.cm-abbr[data-idx="${idx}"]`);
+        const abbr = (abbrInput.val() || "").trim();
         frm.add_child("options", {
             field_key: g.field_key,
             category: g.category,
             value: val,
+            abbreviation: abbr,
             enabled: 1,
         });
         frm.refresh_field("options");
