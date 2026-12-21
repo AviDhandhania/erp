@@ -16,6 +16,13 @@ def scan_barcode(barcode_text: str, warehouse: str | None = None) -> dict[str, A
     """Resolve a scanned barcode (Item Barcode, Barcode Registry, Serial No, or Item Code)."""
     frappe.has_permission("Item", "read", throw=True)
     raw = str(barcode_text or "").strip()
+    if raw.startswith("{"):
+        try:
+            parsed = frappe.parse_json(raw)
+            if isinstance(parsed, dict):
+                raw = str(parsed.get("scan_text") or parsed.get("barcode") or (parsed.get("details") or {}).get("barcode") or "").strip()
+        except Exception:
+            pass
     if not raw:
         frappe.throw(_("Please enter or scan a barcode."))
 
