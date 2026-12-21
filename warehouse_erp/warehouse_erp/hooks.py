@@ -65,6 +65,7 @@ has_permission = {
 	"Pick List": "warehouse_erp.security.pick_list_has_permission",
 	"Delivery Note": "warehouse_erp.security.delivery_note_has_permission",
 	"Purchase Receipt": "warehouse_erp.security.purchase_receipt_has_permission",
+	"Purchase Order": "warehouse_erp.security.purchase_order_has_permission",
 	"Delivery Handoff": "warehouse_erp.security.delivery_handoff_has_permission",
 	"Serial and Batch Bundle": "warehouse_erp.security.serial_batch_bundle_has_permission",
 }
@@ -74,6 +75,7 @@ permission_query_conditions = {
 	"Pick List": "warehouse_erp.security.get_pick_list_conditions",
 	"Delivery Note": "warehouse_erp.security.get_delivery_note_conditions",
 	"Purchase Receipt": "warehouse_erp.security.get_purchase_receipt_conditions",
+	"Purchase Order": "warehouse_erp.security.get_purchase_order_conditions",
 	"Delivery Handoff": "warehouse_erp.security.get_delivery_handoff_conditions",
 }
 

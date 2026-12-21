@@ -357,6 +357,48 @@ def get_purchase_receipt_conditions(user=None):
     )
 
 
+def purchase_order_has_permission(doc, ptype="read", user=None, **kwargs):
+    """Allow Warehouse Managers read-only access to Purchase Orders for their assigned target warehouse(s)."""
+    user = get_current_user(user)
+    if is_warehouse_admin(user):
+        return True
+    if not is_warehouse_manager(user):
+        return False
+    if ptype not in ("read", "select"):
+        return False
+    allowed = assigned_warehouses(user)
+    if not allowed:
+        return False
+    if doc is None:
+        return True
+    doc_obj = frappe.get_doc("Purchase Order", doc) if isinstance(doc, str) else doc
+    set_wh = doc_obj.get("set_warehouse") if isinstance(doc_obj, dict) else getattr(doc_obj, "set_warehouse", None)
+    if set_wh and set_wh in allowed:
+        return True
+    items = doc_obj.get("items") if isinstance(doc_obj, dict) else getattr(doc_obj, "items", [])
+    return any(
+        (item.get("warehouse") if isinstance(item, dict) else getattr(item, "warehouse", None)) in allowed
+        for item in (items or [])
+    )
+
+
+def get_purchase_order_conditions(user=None):
+    user = get_current_user(user)
+    if is_warehouse_admin(user):
+        return ""
+    if not is_warehouse_manager(user):
+        return "1=0"
+    allowed = assigned_warehouses(user)
+    if not allowed:
+        return "1=0"
+    escaped = ", ".join(frappe.db.escape(wh) for wh in allowed)
+    return (
+        f"(`tabPurchase Order`.set_warehouse IN ({escaped}) "
+        f"OR EXISTS (SELECT 1 FROM `tabPurchase Order Item` poi "
+        f"WHERE poi.parent = `tabPurchase Order`.name AND poi.warehouse IN ({escaped})))"
+    )
+
+
 def delivery_handoff_has_permission(doc, ptype="read", user=None, **kwargs):
     user = get_current_user(user)
     if is_warehouse_admin(user):
