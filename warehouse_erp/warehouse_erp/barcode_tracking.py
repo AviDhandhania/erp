@@ -21,28 +21,39 @@ def get_barcode_history(barcode_text: str) -> dict[str, Any]:
 
     item_code = scan_info["item_code"]
     barcode = scan_info["barcode"]
+    from warehouse_erp.security import has_any_role
+    from warehouse_erp.roles import ROLE_BUSINESS_ADMIN
+
+    is_privileged = has_any_role({ROLE_BUSINESS_ADMIN, "Stock Manager"})
+
     item_meta = frappe.db.get_value(
         "Item",
         item_code,
-        ["creation", "modified", "disabled", "last_purchase_rate"],
+        ["creation", "modified", "disabled"],
         as_dict=True,
     ) or {}
+    reg_fields = [
+        "status",
+        "last_purchase_receipt",
+        "packed_on_date",
+        "print_count",
+        "last_printed_on",
+    ]
+    if is_privileged:
+        reg_fields.extend(
+            [
+                "last_supplier",
+                "last_purchase_invoice",
+                "last_purchase_rate",
+                "generated_by",
+                "generated_on",
+            ]
+        )
     reg = (
         frappe.db.get_value(
             "Barcode Registry",
             barcode,
-            [
-                "status",
-                "last_supplier",
-                "last_purchase_receipt",
-                "last_purchase_invoice",
-                "last_purchase_rate",
-                "packed_on_date",
-                "print_count",
-                "last_printed_on",
-                "generated_by",
-                "generated_on",
-            ],
+            reg_fields,
             as_dict=True,
         )
         or {}
@@ -58,7 +69,6 @@ def get_barcode_history(barcode_text: str) -> dict[str, Any]:
             warehouse,
             actual_qty,
             qty_after_transaction,
-            valuation_rate,
             is_cancelled
         FROM `tabStock Ledger Entry`
         WHERE item_code = %s AND IFNULL(is_cancelled, 0) = 0

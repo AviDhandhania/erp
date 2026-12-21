@@ -267,5 +267,19 @@ class TestBarcodeERP(unittest.TestCase):
                 bulk_generate_missing_barcodes(["TEST-BC-MIG-01"])
             with self.assertRaises(frappe.PermissionError):
                 generate_barcode_for_item("TEST-BC-MIG-01")
+
+            # Sensitive fields (permlevel 1) must not be readable by warehouse manager
+            meta = frappe.get_meta("Barcode Registry")
+            for sensitive_field in (
+                "last_purchase_rate",
+                "last_purchase_invoice",
+                "last_supplier",
+                "selling_price",
+                "generated_by",
+                "generated_on",
+            ):
+                df = meta.get_field(sensitive_field)
+                self.assertEqual(df.permlevel, 1)
+                self.assertNotIn(1, meta.get_permlevel_access("read") or [])
         finally:
             frappe.set_user(prev_user)
