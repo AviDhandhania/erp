@@ -201,6 +201,22 @@ def restrict_warehouse_app_visibility(bootinfo):
 
         if bootinfo.get("dock") and isinstance(bootinfo["dock"], dict):
             bootinfo["dock"] = {k: v for k, v in bootinfo["dock"].items() if k == "warehouse_erp"}
+            wh_dock = bootinfo["dock"].get("warehouse_erp")
+            if isinstance(wh_dock, dict) and isinstance(wh_dock.get("items"), list):
+                wh_dock["items"] = [i for i in wh_dock["items"] if i.get("link_to") != "Warehouse Setup"]
+            elif isinstance(wh_dock, list):
+                bootinfo["dock"]["warehouse_erp"] = [i for i in wh_dock if i.get("link_to") != "Warehouse Setup"]
+
+        _hidden_barcode_items = {"Registry & Setup", "Barcode Label Template", "Barcode Settings", "Barcode Audit Log"}
+        for sb_key in ("sidebars", "module_sidebars"):
+            sbs = bootinfo.get(sb_key)
+            if isinstance(sbs, dict) and isinstance(sbs.get("Warehouse Barcodes"), dict):
+                items = sbs["Warehouse Barcodes"].get("items")
+                if isinstance(items, list):
+                    sbs["Warehouse Barcodes"]["items"] = [
+                        i for i in items
+                        if i.get("label") not in _hidden_barcode_items and i.get("link_to") not in _hidden_barcode_items
+                    ]
     elif not is_admin:
         for app in bootinfo.get("app_data") or []:
             if app.get("app_name") == "warehouse_erp":
