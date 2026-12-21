@@ -51,6 +51,8 @@ doctype_js = {
 
 doctype_list_js = {
 	"Barcode Registry": "public/js/barcode_registry_list.js",
+	"Purchase Order": "public/js/purchase_list_privacy.js",
+	"Purchase Receipt": "public/js/purchase_list_privacy.js",
 }
 
 extend_bootinfo = "warehouse_erp.boot.restrict_warehouse_app_visibility"

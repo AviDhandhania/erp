@@ -478,6 +478,8 @@ def ensure_purchase_receipt_price_privacy():
         "taxes",
         "payment_terms_template",
         "payment_schedule",
+        "per_billed",
+        "billing_status",
     )
     pri_fields = (
         "price_list_rate",
