@@ -255,36 +255,6 @@ def after_install():
                     "insert_after": "custom_clothing_product_images",
                     "collapsible": 1,
                 },
-                {
-                    "fieldname": "custom_clothing_style_code",
-                    "label": "Style Code",
-                    "fieldtype": "Data",
-                    "insert_after": "custom_clothing_metadata_section",
-                },
-                {
-                    "fieldname": "custom_clothing_collection",
-                    "label": "Collection",
-                    "fieldtype": "Data",
-                    "insert_after": "custom_clothing_style_code",
-                },
-                {
-                    "fieldname": "custom_clothing_fabric",
-                    "label": "Fabric",
-                    "fieldtype": "Data",
-                    "insert_after": "custom_clothing_collection",
-                },
-                {
-                    "fieldname": "custom_clothing_fit",
-                    "label": "Fit",
-                    "fieldtype": "Data",
-                    "insert_after": "custom_clothing_fabric",
-                },
-                {
-                    "fieldname": "custom_clothing_season",
-                    "label": "Season",
-                    "fieldtype": "Data",
-                    "insert_after": "custom_clothing_fit",
-                },
             ],
             "Sales Order": [
                 {
