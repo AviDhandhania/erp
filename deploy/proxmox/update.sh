@@ -187,7 +187,7 @@ su - "$BENCH_USER" -c "
 "
 
 # Copy files directly into installed apps if they are directories or targets of symlinks
-for app in sales_erp warehouse_erp quality_erp; do
+for app in sales_erp warehouse_erp quality_erp gst_intelligence clothing_metadata; do
     APP_TARGET="$BENCH_DIR/apps/$app"
     DEST_DIR=""
     if [[ -L "$APP_TARGET" ]]; then
@@ -247,7 +247,8 @@ fi
 
 # 5. Run bench migrate and clear-cache
 msg_info "Running bench database migration and cache reset..."
-export PATH="$BENCH_DIR/.platform/tools/bin:$BENCH_DIR/.platform/node/bin:$BENCH_DIR/.platform/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+NVM_NODE_BIN="$(find "/home/$BENCH_USER/.nvm/versions/node" -maxdepth 2 -name bin -type d 2>/dev/null | sort -V | tail -1 || true)"
+export PATH="${NVM_NODE_BIN:+$NVM_NODE_BIN:}/home/$BENCH_USER/.local/bin:$BENCH_DIR/.platform/tools/bin:$BENCH_DIR/.platform/node/bin:$BENCH_DIR/.platform/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 SITE_NAME="clothing.local"
 if [[ ! -d "$BENCH_DIR/sites/$SITE_NAME" && -d "/home/${BENCH_USER}/shared/$SITE_NAME" ]]; then
@@ -258,22 +259,29 @@ su - "$BENCH_USER" -c "
     set -e
     export PATH=\"$PATH\"
     export HOME=\"/home/$BENCH_USER\"
+    run_frappe_cmd() {
+        if command -v bench >/dev/null 2>&1; then
+            (cd \"$BENCH_DIR\" && bench \"\$@\")
+        else
+            (cd \"$BENCH_DIR/sites\" && \"$BENCH_DIR/env/bin/python\" -m frappe.utils.bench_helper frappe \"\$@\")
+        fi
+    }
     cd \"$BENCH_DIR\"
     if [[ -f apps/erpnext/islands/package.json ]]; then
         (cd apps/erpnext/islands && yarn install --silent 2>/dev/null || yarn install)
     fi
     if [[ -e apps/gst_intelligence ]]; then
-        bench --site $SITE_NAME list-apps | grep -qx gst_intelligence || bench --site $SITE_NAME install-app gst_intelligence || true
+        run_frappe_cmd --site $SITE_NAME list-apps | grep -qx gst_intelligence || run_frappe_cmd --site $SITE_NAME install-app gst_intelligence || true
     fi
     if [[ -e apps/clothing_metadata ]]; then
-        bench --site $SITE_NAME list-apps | grep -qx clothing_metadata || bench --site $SITE_NAME install-app clothing_metadata || true
+        run_frappe_cmd --site $SITE_NAME list-apps | grep -qx clothing_metadata || run_frappe_cmd --site $SITE_NAME install-app clothing_metadata || true
     fi
     if [[ -e apps/barcode_erp ]]; then
-        bench --site $SITE_NAME list-apps | grep -qx barcode_erp || bench --site $SITE_NAME install-app barcode_erp || true
+        run_frappe_cmd --site $SITE_NAME list-apps | grep -qx barcode_erp || run_frappe_cmd --site $SITE_NAME install-app barcode_erp || true
     fi
-    bench --site $SITE_NAME migrate
-    bench build || echo \"[WARN] bench build exited non-zero (continuing to clear-cache)\"
-    bench --site $SITE_NAME clear-cache
+    run_frappe_cmd --site $SITE_NAME migrate
+    run_frappe_cmd build || echo \"[WARN] bench build exited non-zero (continuing to clear-cache)\"
+    run_frappe_cmd --site $SITE_NAME clear-cache
 "
 
 # 6. Restart background and web services
