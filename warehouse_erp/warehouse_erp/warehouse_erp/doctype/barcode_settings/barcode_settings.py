@@ -5,6 +5,11 @@ from frappe import _
 
 class BarcodeSettings(Document):
     def validate(self):
+        if not (frappe.flags.in_install or frappe.flags.in_patch or frappe.flags.in_migrate):
+            from warehouse_erp.roles import ROLE_BUSINESS_ADMIN
+            from warehouse_erp.security import require_role
+
+            require_role({ROLE_BUSINESS_ADMIN, "Stock Manager"})
         if self.numbering_strategy == "GS1 EAN-13 (Requires Prefix)":
             prefix = (self.gs1_company_prefix or "").strip()
             if not prefix.isdigit() or not (6 <= len(prefix) <= 10):

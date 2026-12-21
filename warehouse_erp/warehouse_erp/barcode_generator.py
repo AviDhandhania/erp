@@ -224,9 +224,13 @@ def on_item_trash(doc, method=None):
         )
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def generate_barcode_for_item(item_code: str) -> dict[str, Any]:
     """Generate a permanent barcode for an existing Item if it does not already have one."""
+    from warehouse_erp.roles import ROLE_BUSINESS_ADMIN
+    from warehouse_erp.security import require_role
+
+    require_role({ROLE_BUSINESS_ADMIN})
     frappe.has_permission("Item", "write", throw=True)
     doc = frappe.get_doc("Item", item_code)
     if cint(doc.has_variants):
@@ -237,6 +241,10 @@ def generate_barcode_for_item(item_code: str) -> dict[str, Any]:
 @frappe.whitelist()
 def get_items_without_barcodes(limit: int = 200) -> list[dict[str, Any]]:
     """Return sellable items (non-templates) that currently have no barcode."""
+    from warehouse_erp.roles import ROLE_BUSINESS_ADMIN
+    from warehouse_erp.security import require_role
+
+    require_role({ROLE_BUSINESS_ADMIN})
     frappe.has_permission("Item", "read", throw=True)
     rows = frappe.db.sql(
         """
@@ -266,6 +274,10 @@ def get_items_without_barcodes(limit: int = 200) -> list[dict[str, Any]]:
 @frappe.whitelist(methods=["POST"])
 def sync_existing_barcodes_to_registry() -> dict[str, Any]:
     """Sync all existing Item Barcode rows into Barcode Registry without overwriting."""
+    from warehouse_erp.roles import ROLE_BUSINESS_ADMIN
+    from warehouse_erp.security import require_role
+
+    require_role({ROLE_BUSINESS_ADMIN})
     rows = frappe.db.sql(
         """
         SELECT DISTINCT parent AS item_code
@@ -289,6 +301,10 @@ def sync_existing_barcodes_to_registry() -> dict[str, Any]:
 @frappe.whitelist(methods=["POST"])
 def bulk_generate_missing_barcodes(item_codes: list[str] | str | None = None) -> dict[str, Any]:
     """Bulk-generate permanent barcodes for existing items without barcodes."""
+    from warehouse_erp.roles import ROLE_BUSINESS_ADMIN
+    from warehouse_erp.security import require_role
+
+    require_role({ROLE_BUSINESS_ADMIN})
     frappe.has_permission("Item", "write", throw=True)
     if isinstance(item_codes, str):
         item_codes = json.loads(item_codes)

@@ -10,10 +10,16 @@ frappe.listview_settings["Barcode Registry"] = {
 		listview.page.add_inner_button(__("Print Hang Tags"), () => _bm_batch_print(listview, "Clothing Hang Tag"), __("Print"));
 		listview.page.add_inner_button(__("Print by Purchase Receipt"), () => _bm_pr_print(), __("Print"));
 
-		listview.page.add_inner_button(__("Scan / Lookup"), () => _bm_lookup_dialog(), __("Actions"));
-		listview.page.add_inner_button(__("Products Without Barcodes"), () => _bm_missing_dialog(listview), __("Actions"));
-		listview.page.add_inner_button(__("Sync Existing Barcodes"), () => _bm_sync(listview), __("Actions"));
-		listview.page.add_inner_button(__("Barcode Settings"), () => frappe.set_route("Form", "Barcode Settings"), __("Actions"));
+		const is_admin =
+			frappe.session.user === "Administrator" ||
+			frappe.user.has_role("System Manager") ||
+			frappe.user.has_role("Clothing Business Administrator");
+		if (is_admin) {
+			listview.page.add_inner_button(__("Scan / Lookup"), () => _bm_lookup_dialog(), __("Actions"));
+			listview.page.add_inner_button(__("Products Without Barcodes"), () => _bm_missing_dialog(listview), __("Actions"));
+			listview.page.add_inner_button(__("Sync Existing Barcodes"), () => _bm_sync(listview), __("Actions"));
+			listview.page.add_inner_button(__("Barcode Settings"), () => frappe.set_route("Form", "Barcode Settings"), __("Actions"));
+		}
 	},
 	button: {
 		show(doc) {

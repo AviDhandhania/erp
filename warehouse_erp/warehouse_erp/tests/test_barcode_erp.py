@@ -217,3 +217,55 @@ class TestBarcodeERP(unittest.TestCase):
         hist = get_barcode_history(bcode)
         self.assertTrue(hist["found"])
         self.assertEqual(hist["product"]["barcode"], bcode)
+
+    def test_warehouse_manager_barcode_permissions_and_settings_denied(self):
+        """Warehouse manager can only read/print Barcode Registry and cannot access Barcode Settings or generator actions."""
+        from warehouse_erp.barcode_generator import (
+            generate_barcode_for_item,
+            sync_existing_barcodes_to_registry,
+        )
+
+        mgr = "test_wh_bcode_mgr_perm@example.invalid"
+        if not frappe.db.exists("User", mgr):
+            frappe.get_doc(
+                {
+                    "doctype": "User",
+                    "email": mgr,
+                    "first_name": "Warehouse",
+                    "last_name": "Mgr",
+                    "send_welcome_email": 0,
+                    "roles": [{"role": "Clothing Warehouse Manager"}],
+                }
+            ).insert(ignore_permissions=True)
+
+        prev_user = frappe.session.user
+        try:
+            frappe.set_user(mgr)
+            # Barcode Registry: read & print allowed; write/create/delete/export denied
+            self.assertTrue(frappe.has_permission("Barcode Registry", "read"))
+            self.assertTrue(frappe.has_permission("Barcode Registry", "print"))
+            self.assertFalse(frappe.has_permission("Barcode Registry", "write"))
+            self.assertFalse(frappe.has_permission("Barcode Registry", "create"))
+            self.assertFalse(frappe.has_permission("Barcode Registry", "delete"))
+            self.assertFalse(frappe.has_permission("Barcode Registry", "export"))
+
+            # Barcode Settings: completely denied
+            self.assertFalse(frappe.has_permission("Barcode Settings", "read"))
+            self.assertFalse(frappe.has_permission("Barcode Settings", "write"))
+            self.assertFalse(frappe.has_permission("Barcode Settings", "create"))
+
+            settings = frappe.get_single("Barcode Settings")
+            with self.assertRaises(frappe.PermissionError):
+                settings.save()
+
+            # Barcode generator endpoints: denied for warehouse manager
+            with self.assertRaises(frappe.PermissionError):
+                sync_existing_barcodes_to_registry()
+            with self.assertRaises(frappe.PermissionError):
+                get_items_without_barcodes()
+            with self.assertRaises(frappe.PermissionError):
+                bulk_generate_missing_barcodes(["TEST-BC-MIG-01"])
+            with self.assertRaises(frappe.PermissionError):
+                generate_barcode_for_item("TEST-BC-MIG-01")
+        finally:
+            frappe.set_user(prev_user)
