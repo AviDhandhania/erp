@@ -57,6 +57,7 @@ cp -a "$WORK_DIR/repo/sales_erp" /opt/clothing-erp-source/
 cp -a "$WORK_DIR/repo/warehouse_erp" /opt/clothing-erp-source/
 cp -a "$WORK_DIR/repo/quality_erp" /opt/clothing-erp-source/
 [[ -d "$WORK_DIR/repo/gst_intelligence" ]] && cp -a "$WORK_DIR/repo/gst_intelligence" /opt/clothing-erp-source/
+[[ -d "$WORK_DIR/repo/clothing_metadata" ]] && cp -a "$WORK_DIR/repo/clothing_metadata" /opt/clothing-erp-source/
 [[ -d "$WORK_DIR/repo/barcode_erp" ]] && cp -a "$WORK_DIR/repo/barcode_erp" /opt/clothing-erp-source/
 cp -a "$WORK_DIR/repo/deploy" /opt/clothing-erp-source/
 cp -a "$WORK_DIR/repo/pyproject.toml" /opt/clothing-erp-source/
@@ -215,12 +216,13 @@ if [[ -d "$RELEASE_SOURCE" ]]; then
     cp -a "$WORK_DIR/repo/warehouse_erp" "$RELEASE_SOURCE/"
     cp -a "$WORK_DIR/repo/quality_erp" "$RELEASE_SOURCE/"
     [[ -d "$WORK_DIR/repo/gst_intelligence" ]] && cp -a "$WORK_DIR/repo/gst_intelligence" "$RELEASE_SOURCE/"
+    [[ -d "$WORK_DIR/repo/clothing_metadata" ]] && cp -a "$WORK_DIR/repo/clothing_metadata" "$RELEASE_SOURCE/"
     [[ -d "$WORK_DIR/repo/barcode_erp" ]] && cp -a "$WORK_DIR/repo/barcode_erp" "$RELEASE_SOURCE/"
     chown -R "${BENCH_USER}:${BENCH_USER}" "$RELEASE_SOURCE"
 fi
 
-# Ensure gst_intelligence and barcode_erp are linked and installed in bench if present in repo
-for extra_app in gst_intelligence barcode_erp; do
+# Ensure gst_intelligence, clothing_metadata, and barcode_erp are linked and installed in bench if present in repo
+for extra_app in gst_intelligence clothing_metadata barcode_erp; do
     if [[ -d "$WORK_DIR/repo/$extra_app" && ! -e "$BENCH_DIR/apps/$extra_app" ]]; then
         TARGET_SRC="/opt/clothing-erp-source/$extra_app"
         [[ -d "$RELEASE_SOURCE/$extra_app" ]] && TARGET_SRC="$RELEASE_SOURCE/$extra_app"
@@ -234,7 +236,7 @@ done
 # Ensure custom apps are registered in sites/apps.txt (with proper newlines)
 APPS_TXT="$BENCH_DIR/sites/apps.txt"
 if [[ -f "$APPS_TXT" ]]; then
-    for app in sales_erp warehouse_erp quality_erp gst_intelligence barcode_erp; do
+    for app in sales_erp warehouse_erp quality_erp gst_intelligence clothing_metadata barcode_erp; do
         if [[ -e "$BENCH_DIR/apps/$app" ]] && ! grep -qx "$app" "$APPS_TXT"; then
             [[ -s "$APPS_TXT" && -n "$(tail -c 1 "$APPS_TXT")" ]] && echo "" >> "$APPS_TXT"
             echo "$app" >> "$APPS_TXT"
@@ -262,6 +264,9 @@ su - "$BENCH_USER" -c "
     fi
     if [[ -e apps/gst_intelligence ]]; then
         bench --site $SITE_NAME list-apps | grep -qx gst_intelligence || bench --site $SITE_NAME install-app gst_intelligence || true
+    fi
+    if [[ -e apps/clothing_metadata ]]; then
+        bench --site $SITE_NAME list-apps | grep -qx clothing_metadata || bench --site $SITE_NAME install-app clothing_metadata || true
     fi
     if [[ -e apps/barcode_erp ]]; then
         bench --site $SITE_NAME list-apps | grep -qx barcode_erp || bench --site $SITE_NAME install-app barcode_erp || true
