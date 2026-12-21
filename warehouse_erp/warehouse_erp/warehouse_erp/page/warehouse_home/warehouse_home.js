@@ -56,7 +56,34 @@ function _load_warehouse_home($body) {
                         </div>
                     `).join("")}
                 </div>
+                <div id="wh-reminders-box" style="margin-top:20px;"></div>
             `);
+
+            const reminders = d.reminders || [];
+            const remBox = $body.find("#wh-reminders-box");
+            if (reminders.length) {
+                const e = frappe.utils.escape_html;
+                remBox.html(`
+                    <div class="frappe-card" style="padding:16px; border:1px solid #e5e7eb; border-radius:10px; background:#fff;">
+                        <div style="font-weight:600; font-size:14px; margin-bottom:10px;">${__("Warehouse Reminders & Incoming Deliveries")}</div>
+                        <div style="display:flex; flex-direction:column; gap:8px;">
+                            ${reminders.map((rem, idx) => `
+                                <div class="wh-rem-row" data-idx="${idx}" style="display:flex; justify-content:space-between; align-items:center; padding:10px 12px; border:1px solid #f3f4f6; border-radius:8px; cursor:pointer; background:#f9fafb;">
+                                    <div>
+                                        <div style="font-weight:600; font-size:13px;">${e(rem.title)}</div>
+                                        <div style="font-size:11px; color:#6b7280; margin-top:2px;">${e(rem.subtitle)}</div>
+                                    </div>
+                                    <span class="indicator-pill ${e(rem.color || "blue")}">${e(rem.badge)}</span>
+                                </div>
+                            `).join("")}
+                        </div>
+                    </div>
+                `);
+                remBox.find(".wh-rem-row").on("click", function () {
+                    const rem = reminders[Number($(this).data("idx"))];
+                    if (rem && rem.route) frappe.set_route(...rem.route);
+                });
+            }
 
             if (c.labels && c.labels.length) {
                 new frappe.Chart("#wh-chart-dispatch", {

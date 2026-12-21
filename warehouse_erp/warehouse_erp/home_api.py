@@ -112,9 +112,75 @@ def get_warehouse_home_data() -> dict[str, Any]:
     total_stock_qty = sum(flt(b.total_qty) for b in wh_bins)
     total_stock_val = sum(flt(b.total_val) for b in wh_bins) if is_admin else 0.0
 
+    # Warehouse Reminders (warehouse-scoped via frappe.get_list, zero buying prices)
+    today_date = frappe.utils.getdate(nowdate())
+    incoming_pos = frappe.get_list(
+        "Purchase Order",
+        filters={"docstatus": 1, "status": ["in", ["To Receive and Bill", "To Receive"]]},
+        fields=["name", "supplier", "schedule_date", "per_received"],
+        order_by="schedule_date asc",
+        limit_page_length=8,
+    )
+    reminders: list[dict[str, Any]] = []
+    for po in incoming_pos:
+        sched = frappe.utils.getdate(po.schedule_date) if po.schedule_date else None
+        if sched and sched < today_date:
+            urgency, badge = "red", "Overdue"
+        elif sched and sched == today_date:
+            urgency, badge = "orange", "Due Today"
+        else:
+            urgency, badge = "blue", "Upcoming"
+        reminders.append(
+            {
+                "title": f"Incoming PO {po.name}",
+                "subtitle": f"{po.supplier} • Expected: {po.schedule_date or 'TBD'} ({flt(po.per_received):.0f}% received)",
+                "badge": badge,
+                "color": urgency,
+                "route": ["Form", "Purchase Order", po.name],
+            }
+        )
+    draft_prs = frappe.get_list(
+        "Purchase Receipt",
+        filters={"docstatus": 0},
+        fields=["name", "supplier", "posting_date"],
+        order_by="modified desc",
+        limit_page_length=5,
+    )
+    for pr in draft_prs:
+        reminders.append(
+            {
+                "title": f"Draft Purchase Receipt {pr.name}",
+                "subtitle": f"{pr.supplier} • Posted: {pr.posting_date} — Ready to verify & submit",
+                "badge": "Draft",
+                "color": "orange",
+                "route": ["Form", "Purchase Receipt", pr.name],
+            }
+        )
+    if open_pick_lists:
+        reminders.append(
+            {
+                "title": f"{open_pick_lists} Open Pick List(s) to Pick & Pack",
+                "subtitle": "Complete picking and packing for pending fulfillment orders",
+                "badge": "Action",
+                "color": "blue",
+                "route": ["List", "Pick List"],
+            }
+        )
+    if pending_quarantine:
+        reminders.append(
+            {
+                "title": f"{pending_quarantine} Return Quarantine Item(s) Pending",
+                "subtitle": "Inspect returned stock before restocking",
+                "badge": "Quarantine",
+                "color": "red",
+                "route": ["List", "Return Quarantine"],
+            }
+        )
+
     return {
         "is_admin": is_admin,
         "full_name": full_name,
+        "reminders": reminders,
         "kpis": {
             "fulfillment_orders": fulfillment_orders,
             "open_pick_lists": open_pick_lists,
