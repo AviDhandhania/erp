@@ -1,14 +1,19 @@
+.bs-list-wrap {
+	margin: 0;
+	padding: 0;
+}
+
 .bs-list-wrap .bs-scan-row {
 	display: flex;
-	gap: 8px;
-	padding: 12px 15px;
+	gap: 10px;
+	padding: 14px 18px;
 	align-items: center;
 	border-bottom: 1px solid var(--border-color, #e5e7eb);
 }
 
 .bs-list-wrap .bs-scan-row .form-control {
 	flex: 1;
-	height: 32px;
+	height: 34px;
 }
 
 .bs-list-wrap .bs-camera-wrap {
