@@ -120,6 +120,21 @@ def sync_item_metadata_select_options() -> None:
 
     if to_create:
         create_custom_fields({"Item": to_create}, update=True)
+
+    # Remove stale custom_clothing_* metadata fields on Item that are no longer in Clothing Metadata Settings
+    active_fields = {
+        FIELD_KEY_TO_ITEM_FIELD.get(fk) or slugify_field_key(fk)
+        for fk in grouped
+    } | {"custom_clothing_metadata_section", "custom_clothing_product_images"}
+    existing_cf = frappe.get_all(
+        "Custom Field",
+        filters={"dt": "Item", "fieldname": ["like", "custom_clothing_%"]},
+        fields=["name", "fieldname"],
+    )
+    for cf in existing_cf:
+        if cf.fieldname not in active_fields:
+            frappe.delete_doc("Custom Field", cf.name, ignore_permissions=True, force=True)
+
     frappe.clear_cache(doctype="Item")
 
 
