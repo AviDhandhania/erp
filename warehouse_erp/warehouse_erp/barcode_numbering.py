@@ -82,7 +82,7 @@ def extract_item_metadata(item_doc) -> dict[str, Any]:
         val = (attr.attribute_value or "").strip()
         if not val:
             continue
-        if attr_name in ("size", "apparel size", "garment size", "clothing size"):
+        if attr_name == "size" or attr_name.endswith(" size"):
             size = val
         elif not colour and attr_name in ("colour", "color", "shade"):
             colour = val
