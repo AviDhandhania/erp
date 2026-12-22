@@ -278,23 +278,24 @@ def get_item_quick_preview(item_code: str) -> dict[str, Any]:
     from warehouse_erp.barcode_numbering import extract_item_metadata
 
     meta = extract_item_metadata(doc)
-    image = (doc.get("image") or "").strip()
+    image = ""
+    # Prefer Clothing Product Image child table on item or template first
+    for parent_code in [code, doc.get("variant_of")]:
+        if not parent_code:
+            continue
+        img_row = frappe.db.get_value(
+            "Clothing Product Image",
+            {"parent": parent_code},
+            "image",
+            order_by="idx asc",
+        )
+        if img_row:
+            image = img_row
+            break
+    if not image:
+        image = (doc.get("image") or "").strip()
     if not image and doc.get("variant_of"):
         image = (frappe.db.get_value("Item", doc.variant_of, "image") or "").strip()
-    if not image:
-        # Check Clothing Product Image child table on item or template
-        for parent_code in [code, doc.get("variant_of")]:
-            if not parent_code:
-                continue
-            img_row = frappe.db.get_value(
-                "Clothing Product Image",
-                {"parent": parent_code},
-                "image",
-                order_by="idx asc",
-            )
-            if img_row:
-                image = img_row
-                break
 
     def _meta_val(field: str) -> str:
         val = (doc.get(field) or "").strip()
@@ -315,5 +316,6 @@ def get_item_quick_preview(item_code: str) -> dict[str, Any]:
         "category": _meta_val("custom_clothing_category"),
         "product_type": _meta_val("custom_clothing_product_type"),
         "fit": _meta_val("custom_clothing_fit"),
+        "pattern": _meta_val("custom_clothing_pattern"),
         "barcode": (doc.get("custom_primary_barcode") or "").strip(),
     }

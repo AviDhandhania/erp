@@ -1,16 +1,54 @@
 (() => {
 	const _cache = new Map();
+	let _hoverTimer = null;
+	let _hideTimer = null;
+	let _activeCode = "";
+
+	function getPopover() {
+		let $pop = $("#erp-item-hover-popover");
+		if (!$pop.length) {
+			$pop = $(`
+				<div id="erp-item-hover-popover" style="
+					display:none;
+					position:fixed;
+					z-index:9999;
+					width:310px;
+					background:var(--card-bg, #fff);
+					border:1px solid var(--border-color, #d1d8dd);
+					border-radius:10px;
+					box-shadow:0 12px 32px rgba(0,0,0,0.18);
+					padding:12px;
+					pointer-events:auto;
+				"></div>
+			`).appendTo("body");
+
+			$pop.on("mouseenter", () => {
+				if (_hideTimer) {
+					clearTimeout(_hideTimer);
+					_hideTimer = null;
+				}
+			});
+			$pop.on("mouseleave", () => scheduleHide());
+		}
+		return $pop;
+	}
+
+	function scheduleHide() {
+		if (_hoverTimer) {
+			clearTimeout(_hoverTimer);
+			_hoverTimer = null;
+		}
+		if (_hideTimer) clearTimeout(_hideTimer);
+		_hideTimer = setTimeout(() => {
+			_activeCode = "";
+			$("#erp-item-hover-popover").hide();
+		}, 160);
+	}
 
 	function fetchItemPreview(itemCode, cb) {
 		const code = String(itemCode || "").trim();
-		if (!code) {
-			cb(null);
-			return;
-		}
-		if (_cache.has(code)) {
-			cb(_cache.get(code));
-			return;
-		}
+		if (!code) return cb(null);
+		if (_cache.has(code)) return cb(_cache.get(code));
 		frappe.call({
 			method: "warehouse_erp.barcode_purchasing.get_item_quick_preview",
 			args: { item_code: code },
@@ -22,99 +60,113 @@
 		});
 	}
 
-	function buildPreviewHtml(d) {
+	function renderPopover(d, anchorEl) {
 		const e = frappe.utils.escape_html;
-		const img = d.image
-			? `<img src="${e(d.image)}" alt="${e(d.item_name)}" style="width:56px;height:56px;object-fit:cover;border-radius:6px;border:1px solid var(--border-color);flex-shrink:0;" />`
-			: `<div style="width:56px;height:56px;border-radius:6px;border:1px dashed var(--border-color);display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:11px;flex-shrink:0;">No Img</div>`;
+		const $pop = getPopover();
 
-		const pills = [
-			d.article_number ? `Article: ${e(d.article_number)}` : "",
-			d.size ? `Size: ${e(d.size)}` : "",
-			d.colour ? `Colour: ${e(d.colour)}` : "",
-			d.brand ? e(d.brand) : "",
-			d.category ? e(d.category) : "",
-			d.product_type ? e(d.product_type) : "",
-			d.fit ? e(d.fit) : "",
-			d.barcode ? `Barcode: ${e(d.barcode)}` : "",
+		const imgHtml = d.image
+			? `<img src="${e(d.image)}" alt="${e(d.item_name)}" style="width:100%;height:220px;object-fit:cover;border-radius:8px;border:1px solid var(--border-color);margin-bottom:10px;background:#f8f9fa;" />`
+			: `<div style="width:100%;height:140px;border-radius:8px;border:1px dashed var(--border-color);display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:12px;margin-bottom:10px;">${__("No Clothing Image")}</div>`;
+
+		const details = [
+			[__("Article No"), d.article_number],
+			[__("Size"), d.size],
+			[__("Colour"), d.colour],
+			[__("Brand"), d.brand],
+			[__("Category"), d.category],
+			[__("Product Type"), d.product_type],
+			[__("Fit"), d.fit],
+			[__("Pattern"), d.pattern],
+			[__("Barcode"), d.barcode],
 		]
-			.filter(Boolean)
-			.map((txt) => `<span class="indicator-pill gray" style="font-size:11px;">${txt}</span>`)
-			.join(" ");
+			.filter(([, val]) => val)
+			.map(
+				([lbl, val]) =>
+					`<div style="display:flex;justify-content:space-between;font-size:12px;padding:2px 0;border-bottom:1px solid var(--border-color, #f0f0f0);">
+						<span class="text-muted">${e(lbl)}</span>
+						<span style="font-weight:500;">${e(val)}</span>
+					</div>`
+			)
+			.join("");
 
-		return `
-			<div class="erp-item-quick-preview" style="display:flex;align-items:center;gap:12px;padding:8px 12px;margin:6px 0 8px;border:1px solid var(--border-color);border-radius:8px;background:var(--subtle-fg);">
-				${img}
-				<div style="min-width:0;flex:1;">
-					<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-						<div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-							${e(d.item_name)} <span class="text-muted" style="font-weight:400;font-size:12px;">(${e(d.item_code)})</span>
-						</div>
-						<button type="button" class="btn btn-xs btn-default erp-preview-close" title="${__("Hide")}">&times;</button>
-					</div>
-					<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;">
-						${pills}
-					</div>
-				</div>
-			</div>
-		`;
+		$pop.html(`
+			${imgHtml}
+			<div style="font-weight:600;font-size:13px;line-height:1.3;">${e(d.item_name)}</div>
+			<div class="text-muted" style="font-size:11px;margin-bottom:6px;">${e(d.item_code)}</div>
+			<div>${details}</div>
+		`);
+
+		const rect = anchorEl.getBoundingClientRect();
+		const popW = 310;
+		const popH = $pop.outerHeight() || 380;
+		let left = rect.right + 10;
+		if (left + popW > window.innerWidth - 12) {
+			left = Math.max(12, rect.left - popW - 10);
+		}
+		let top = rect.top;
+		if (top + popH > window.innerHeight - 12) {
+			top = Math.max(12, window.innerHeight - popH - 12);
+		}
+		$pop.css({ left: `${left}px`, top: `${top}px`, display: "block" });
 	}
 
-	function showFormItemPreview(frm, itemCode, tableField) {
-		const field = frm.fields_dict[tableField || "items"] || frm.fields_dict.items || frm.fields_dict.locations;
-		if (!field || !field.$wrapper) return;
-		const $wrap = field.$wrapper;
-		$wrap.find(".erp-item-quick-preview").remove();
-		if (!itemCode) return;
-
-		fetchItemPreview(itemCode, (data) => {
-			if (!data) return;
-			$wrap.find(".erp-item-quick-preview").remove();
-			const $card = $(buildPreviewHtml(data));
-			$card.find(".erp-preview-close").on("click", () => $card.remove());
-			$wrap.prepend($card);
-		});
+	function extractItemCodeFromEl(el) {
+		const $el = $(el);
+		// 1. Grid cell / input for item_code
+		const $cell = $el.closest('[data-fieldname="item_code"]');
+		if ($cell.length) {
+			const val = $cell.find("input").val() || $cell.find("a").attr("data-value") || $cell.text();
+			const cleaned = String(val || "").trim().split("\n")[0].trim();
+			if (cleaned && cleaned !== "Item" && cleaned !== "Item Code") return cleaned;
+		}
+		// 2. Link to Item
+		const $link = $el.closest('a[data-doctype="Item"], a[href*="/app/item/"], a[href*="/desk/item/"]');
+		if ($link.length) {
+			const dv = $link.attr("data-value") || $link.attr("data-name");
+			if (dv) return dv.trim();
+			const href = $link.attr("href") || "";
+			const m = href.match(/\/(?:app|desk)\/item\/([^/?#]+)/);
+			if (m) return decodeURIComponent(m[1]);
+		}
+		// 3. Awesomplete / Link dropdown option inside an item_code field
+		const $li = $el.closest(".awesomplete li, ul[role='listbox'] li");
+		if ($li.length && $li.closest('[data-fieldname="item_code"], .form-group[data-fieldname="item_code"]').length) {
+			const strong = $li.find("strong").first().text() || $li.text();
+			const code = String(strong || "").trim().split(/\s+/)[0];
+			if (code) return code;
+		}
+		return "";
 	}
 
-	window.clothingErpShowItemPreview = function ($container, itemCode) {
-		if (!$container || !$container.length) return;
-		$container.find(".erp-item-quick-preview").remove();
-		if (!itemCode) return;
-		fetchItemPreview(itemCode, (data) => {
-			if (!data) return;
-			$container.find(".erp-item-quick-preview").remove();
-			const $card = $(buildPreviewHtml(data));
-			$card.find(".erp-preview-close").on("click", () => $card.remove());
-			$container.html($card);
-		});
-	};
+	$(document).on(
+		"mouseenter",
+		'[data-fieldname="item_code"], a[data-doctype="Item"], a[href*="/app/item/"], a[href*="/desk/item/"], [data-fieldname="item_code"] .awesomplete li, [data-fieldname="item_code"] ul[role="listbox"] li',
+		function (ev) {
+			const code = extractItemCodeFromEl(this);
+			if (!code) return;
+			if (_hideTimer) {
+				clearTimeout(_hideTimer);
+				_hideTimer = null;
+			}
+			if (_activeCode === code && $("#erp-item-hover-popover").is(":visible")) return;
+			if (_hoverTimer) clearTimeout(_hoverTimer);
+			const target = this;
+			_hoverTimer = setTimeout(() => {
+				_activeCode = code;
+				fetchItemPreview(code, (data) => {
+					if (data && _activeCode === code) {
+						renderPopover(data, target);
+					}
+				});
+			}, 180);
+		}
+	);
 
-	const ITEM_CHILD_TABLES = [
-		{ dt: "Purchase Order Item", field: "items" },
-		{ dt: "Purchase Receipt Item", field: "items" },
-		{ dt: "Purchase Invoice Item", field: "items" },
-		{ dt: "Sales Order Item", field: "items" },
-		{ dt: "Delivery Note Item", field: "items" },
-		{ dt: "Sales Invoice Item", field: "items" },
-		{ dt: "Stock Entry Detail", field: "items" },
-		{ dt: "Pick List Item", field: "locations" },
-		{ dt: "Stock Reconciliation Item", field: "items" },
-	];
-
-	ITEM_CHILD_TABLES.forEach(({ dt, field }) => {
-		frappe.ui.form.on(dt, {
-			item_code(frm, cdt, cdn) {
-				const row = locals[cdt][cdn];
-				if (row && row.item_code) {
-					showFormItemPreview(frm, row.item_code, field);
-				}
-			},
-			form_render(frm, cdt, cdn) {
-				const row = locals[cdt][cdn];
-				if (row && row.item_code) {
-					showFormItemPreview(frm, row.item_code, field);
-				}
-			},
-		});
-	});
+	$(document).on(
+		"mouseleave",
+		'[data-fieldname="item_code"], a[data-doctype="Item"], a[href*="/app/item/"], a[href*="/desk/item/"], [data-fieldname="item_code"] .awesomplete li, [data-fieldname="item_code"] ul[role="listbox"] li',
+		function () {
+			scheduleHide();
+		}
+	);
 })();

@@ -405,10 +405,6 @@ function _open_add_carton_dialog(frm) {
                         },
                     ],
                 },
-                {
-                    fieldname: "item_preview_html",
-                    fieldtype: "HTML",
-                },
             ],
             primary_action_label: __("Add Carton & Save"),
             primary_action(values) {
@@ -475,14 +471,6 @@ function _open_add_carton_dialog(frm) {
             },
         });
         d.show();
-        const itemsGrid = d.fields_dict.items && d.fields_dict.items.grid;
-        const $previewWrap = d.fields_dict.item_preview_html && d.fields_dict.item_preview_html.$wrapper;
-        if (itemsGrid && $previewWrap && window.clothingErpShowItemPreview) {
-            itemsGrid.wrapper.on("change focusout", 'input[data-fieldname="item_code"]', function () {
-                const val = $(this).val();
-                if (val) window.clothingErpShowItemPreview($previewWrap, val);
-            });
-        }
     };
 
     if (pos.length || pis.length) {
