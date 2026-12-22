@@ -186,6 +186,30 @@ frappe.ui.form.on("Purchase Receipt", {
     refresh(frm) {
         _hide_non_warehouse_purchase_fields(frm);
         _sync_pr_ordered_quantities(frm);
+        if (frm.is_new() && !(frm.doc.custom_carton_log || []).length) {
+            let zeroed = false;
+            (frm.doc.items || []).forEach((row) => {
+                const fromSource =
+                    row.purchase_order ||
+                    row.purchase_order_item ||
+                    row.purchase_invoice ||
+                    row.purchase_invoice_item;
+                if (row.item_code && fromSource && !row.__carton_zeroed) {
+                    row.__carton_zeroed = true;
+                    if (!row.custom_ordered_qty && flt(row.qty) > 0) {
+                        row.custom_ordered_qty = flt(row.qty);
+                    }
+                    if (flt(row.qty) !== 0 || flt(row.received_qty) !== 0) {
+                        row.qty = 0;
+                        row.received_qty = 0;
+                        zeroed = true;
+                    }
+                }
+            });
+            if (zeroed) {
+                frm.refresh_field("items");
+            }
+        }
         if (frm.doc.docstatus === 0) {
             frm.add_custom_button(__("+ Add Carton"), () => _open_add_carton_dialog(frm));
         }
