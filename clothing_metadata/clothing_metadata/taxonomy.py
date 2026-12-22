@@ -158,6 +158,41 @@ def get_clothing_metadata_options(
 
 
 @frappe.whitelist()
+def get_hsn_for_metadata(category: str | None = None, product_type: str | None = None) -> str:
+    """Return configured GST HSN Code for the given Product Type or Category."""
+    if not frappe.db.exists("DocType", "Clothing Metadata Settings"):
+        return ""
+    settings = frappe.get_single("Clothing Metadata Settings")
+    pt = (product_type or "").strip().lower()
+    cat = (category or "").strip().lower()
+    cat_match = ""
+    for row in settings.get("options") or []:
+        if not cint(row.get("enabled")):
+            continue
+        hsn = (row.get("gst_hsn_code") or "").strip()
+        if not hsn:
+            continue
+        fk = (row.get("field_key") or "").strip().lower()
+        val = (row.get("value") or "").strip().lower()
+        if pt and fk == "product type" and val == pt:
+            return hsn
+        if not cat_match and cat and fk == "category" and val == cat:
+            cat_match = hsn
+    return cat_match
+
+
+def _apply_hsn_from_metadata(doc) -> None:
+    if doc.get("gst_hsn_code") or doc.get("variant_of"):
+        return
+    hsn = get_hsn_for_metadata(
+        category=doc.get("custom_clothing_category"),
+        product_type=doc.get("custom_clothing_product_type"),
+    )
+    if hsn:
+        doc.gst_hsn_code = hsn
+
+
+@frappe.whitelist()
 def get_dynamic_metadata_field_map() -> dict[str, str]:
     """Return mapping of free-form field_key -> Item custom fieldname for all configured fields."""
     return {
@@ -238,6 +273,7 @@ def _generate_item_code(doc) -> str:
 
 def on_item_before_insert(doc, method=None):
     """Auto-generate Article Number and Item Code for new non-variant Items if left blank."""
+    _apply_hsn_from_metadata(doc)
     if not doc.get("variant_of") and not (doc.get("custom_article_number") or "").strip():
         doc.custom_article_number = _generate_next_article_number()
     if not (doc.get("item_code") or "").strip() and doc.get("custom_article_number"):
@@ -246,6 +282,7 @@ def on_item_before_insert(doc, method=None):
 
 def on_item_validate(doc, method=None):
     """Auto-generate Article Number, Item Code, and item_name from Clothing Metadata Naming Culture."""
+    _apply_hsn_from_metadata(doc)
     if not doc.get("variant_of") and not (doc.get("custom_article_number") or "").strip():
         doc.custom_article_number = _generate_next_article_number()
     if not (doc.get("item_code") or "").strip() and doc.get("custom_article_number"):

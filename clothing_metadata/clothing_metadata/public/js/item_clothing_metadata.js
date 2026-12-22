@@ -18,10 +18,12 @@ frappe.ui.form.on("Item", {
     },
     custom_clothing_category(frm) {
         _refresh_clothing_metadata_options(frm);
+        _update_auto_hsn(frm);
         _update_auto_item_name(frm);
     },
     custom_clothing_product_type(frm) {
         _refresh_clothing_metadata_options(frm);
+        _update_auto_hsn(frm);
         _update_auto_item_name(frm);
     },
     custom_clothing_fit(frm) {
@@ -45,6 +47,22 @@ function _prefill_article_and_item_code(frm) {
             }
             if (!frm.doc.item_code) {
                 frm.set_value("item_code", nextCode);
+            }
+        },
+    });
+}
+
+function _update_auto_hsn(frm) {
+    if (frm.doc.variant_of || frm.doc.gst_hsn_code) return;
+    frappe.call({
+        method: "clothing_metadata.taxonomy.get_hsn_for_metadata",
+        args: {
+            category: frm.doc.custom_clothing_category || "",
+            product_type: frm.doc.custom_clothing_product_type || "",
+        },
+        callback(r) {
+            if (r.message && !frm.doc.gst_hsn_code) {
+                frm.set_value("gst_hsn_code", r.message);
             }
         },
     });

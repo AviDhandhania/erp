@@ -40,6 +40,13 @@
    "label": "Abbreviation"
   },
   {
+   "fieldname": "gst_hsn_code",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "HSN Code",
+   "options": "GST HSN Code"
+  },
+  {
    "default": "1",
    "fieldname": "enabled",
    "fieldtype": "Check",
