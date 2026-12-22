@@ -217,6 +217,13 @@ def restrict_warehouse_app_visibility(bootinfo):
                         i for i in items
                         if i.get("label") not in _hidden_barcode_items and i.get("link_to") not in _hidden_barcode_items
                     ]
+            if isinstance(sbs, dict) and isinstance(sbs.get("Warehouse Stock"), dict):
+                items = sbs["Warehouse Stock"].get("items")
+                if isinstance(items, list):
+                    sbs["Warehouse Stock"]["items"] = [
+                        i for i in items
+                        if i.get("link_to") != "Purchase Invoice"
+                    ]
     elif not is_admin:
         for app in bootinfo.get("app_data") or []:
             if app.get("app_name") == "warehouse_erp":
