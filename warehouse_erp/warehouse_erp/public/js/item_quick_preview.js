@@ -207,22 +207,33 @@
 			const docRow = rowName ? rowsByName[rowName] : null;
 			const $photoCell = $row.find('[data-fieldname="custom_item_image"]');
 			const $itemCell = $row.find('[data-fieldname="item_code"]');
-			const $target = $photoCell.length ? $photoCell : $itemCell;
-			const $static = $target.find(".static-area");
-			if (!$static.length) return;
+			const $target = $photoCell.length && $photoCell.is(":visible") ? $photoCell : $itemCell;
+			if (!$target.length) return;
 			const code = (docRow && docRow.item_code) || extractItemCodeFromEl($itemCell[0]);
 			if (!code) return;
-			if ($static.attr("data-thumb-code") === code && $static.find(".erp-inline-item-thumb").length) return;
-			$static.attr("data-thumb-code", code);
+			if ($target.attr("data-thumb-code") === code && $target.find(".erp-inline-item-thumb").length) return;
+			$target.attr("data-thumb-code", code);
 			fetchItemPreview(code, (data) => {
-				if (!data || !data.image || $static.attr("data-thumb-code") !== code) return;
+				if (!data || !data.image || $target.attr("data-thumb-code") !== code) return;
 				const e = frappe.utils.escape_html;
-				const imgTag = `<img src="${e(data.image)}" class="erp-inline-item-thumb" alt="" style="width:28px;height:28px;object-fit:contain;border-radius:4px;border:1px solid var(--border-color);background:#fff;vertical-align:middle;display:inline-block;" />`;
-				if ($photoCell.length) {
-					$static.html(imgTag);
+				const imgTag = `<img src="${e(data.image)}" class="erp-inline-item-thumb" alt="" style="width:24px;height:24px;object-fit:contain;border-radius:4px;border:1px solid var(--border-color);background:#fff;vertical-align:middle;display:inline-block;flex-shrink:0;" />`;
+				if ($photoCell.length && $photoCell.is(":visible")) {
+					const $st = $photoCell.find(".static-area");
+					if ($st.length) $st.html(imgTag);
+					const $fa = $photoCell.find(".field-area");
+					if ($fa.length) $fa.html(`<div style="padding:4px 0;">${imgTag}</div>`);
 				} else {
-					$static.find(".erp-inline-item-thumb").remove();
-					$static.prepend(imgTag.replace("display:inline-block;", "display:inline-block;margin-right:6px;"));
+					const $st = $itemCell.find(".static-area");
+					if ($st.length) {
+						$st.find(".erp-inline-item-thumb").remove();
+						$st.prepend(imgTag.replace("display:inline-block;", "display:inline-block;margin-right:6px;"));
+					}
+					const $fa = $itemCell.find(".field-area");
+					if ($fa.length) {
+						$fa.find(".erp-inline-item-thumb").remove();
+						$fa.css({ display: "flex", "align-items": "center", gap: "6px" });
+						$fa.prepend(imgTag);
+					}
 				}
 			});
 		});
@@ -241,6 +252,9 @@
 	].forEach((dt) => {
 		frappe.ui.form.on(dt, {
 			refresh(frm) {
+				setTimeout(() => decorateGridItemThumbnails(frm), 120);
+			},
+			items_add(frm) {
 				setTimeout(() => decorateGridItemThumbnails(frm), 120);
 			},
 			items_on_form_rendered(frm) {
