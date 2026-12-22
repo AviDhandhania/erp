@@ -267,6 +267,11 @@ def populate_pr_rates_from_source(doc, method=None) -> None:
         if src_rate > 0:
             row.rate = src_rate
             row.price_list_rate = src_rate
+            if cint(row.get("allow_zero_valuation_rate")):
+                row.allow_zero_valuation_rate = 0
+        elif cint(doc.docstatus) == 0:
+            # Warehouse staff cannot see or edit buying rates; allow saving Draft PRs even if rate is 0
+            row.allow_zero_valuation_rate = 1
 
 
 @frappe.whitelist()
