@@ -2,7 +2,7 @@ frappe.ui.form.on("Item", {
     refresh(frm) {
         _refresh_clothing_metadata_options(frm);
         _prefill_article_and_item_code(frm);
-        _update_hsn_tax_summary(frm);
+        _sync_hsn_taxes_table(frm, false);
         if (
             frappe.user.has_role("System Manager") ||
             frappe.user.has_role("Clothing Business Administrator")
@@ -12,17 +12,10 @@ frappe.ui.form.on("Item", {
                 () => frappe.set_route("Form", "Clothing Metadata Settings"),
                 __("Clothing Metadata")
             );
-            if (frm.doc.gst_hsn_code) {
-                frm.add_custom_button(
-                    __("Set HSN Tax"),
-                    () => _open_set_hsn_tax_dialog(frm),
-                    __("Clothing Metadata")
-                );
-            }
         }
     },
     gst_hsn_code(frm) {
-        _update_hsn_tax_summary(frm);
+        _sync_hsn_taxes_table(frm, true);
     },
     brand(frm) {
         _update_auto_item_name(frm);
@@ -63,66 +56,36 @@ function _prefill_article_and_item_code(frm) {
     });
 }
 
-function _open_set_hsn_tax_dialog(frm) {
+function _sync_hsn_taxes_table(frm, forceReload) {
     const hsn = (frm.doc.gst_hsn_code || "").trim();
     if (!hsn) {
-        frappe.msgprint(__("Please select an HSN/SAC code first."));
+        frm.set_df_property("taxes", "description", "");
         return;
     }
-    const d = new frappe.ui.Dialog({
-        title: __("Set GST Tax for HSN {0}", [hsn]),
-        fields: [
-            {
-                fieldname: "item_tax_template",
-                fieldtype: "Link",
-                options: "Item Tax Template",
-                label: __("Item Tax Template"),
-                reqd: 1,
-            },
-            {
-                fieldname: "tax_category",
-                fieldtype: "Link",
-                options: "Tax Category",
-                label: __("Tax Category (Optional)"),
-            },
-        ],
-        primary_action_label: __("Save HSN Tax"),
-        primary_action(values) {
-            frappe.call({
-                method: "clothing_metadata.taxonomy.set_hsn_tax_template",
-                type: "POST",
-                args: {
-                    hsn_code: hsn,
-                    item_tax_template: values.item_tax_template,
-                    tax_category: values.tax_category || "",
-                },
-                freeze: true,
-                callback(r) {
-                    d.hide();
-                    frm.set_value("custom_hsn_tax_summary", r.message || "");
-                    frappe.show_alert({
-                        message: __("Updated GST tax for HSN {0}", [hsn]),
-                        indicator: "green",
-                    });
-                },
-            });
-        },
-    });
-    d.show();
-}
-
-function _update_hsn_tax_summary(frm) {
-    if (!frm.fields_dict.custom_hsn_tax_summary) return;
-    const hsn = (frm.doc.gst_hsn_code || "").trim();
-    if (!hsn) {
-        frm.set_value("custom_hsn_tax_summary", "");
+    frm.set_df_property(
+        "taxes",
+        "description",
+        __("Note: Taxes shown here are synced with GST HSN Code {0}. Saving changes to this table will update GST taxes for ALL items with HSN {0}.", [hsn])
+    );
+    if (!forceReload && (frm.doc.taxes || []).length) {
         return;
     }
     frappe.call({
-        method: "clothing_metadata.taxonomy.get_hsn_tax_summary",
+        method: "clothing_metadata.taxonomy.get_hsn_taxes",
         args: { hsn_code: hsn },
         callback(r) {
-            frm.set_value("custom_hsn_tax_summary", r.message || "");
+            const rows = r.message || [];
+            frm.clear_table("taxes");
+            rows.forEach((row) => {
+                frm.add_child("taxes", {
+                    item_tax_template: row.item_tax_template,
+                    tax_category: row.tax_category || "",
+                    valid_from: row.valid_from || "",
+                    minimum_net_rate: row.minimum_net_rate || 0,
+                    maximum_net_rate: row.maximum_net_rate || 0,
+                });
+            });
+            frm.refresh_field("taxes");
         },
     });
 }
