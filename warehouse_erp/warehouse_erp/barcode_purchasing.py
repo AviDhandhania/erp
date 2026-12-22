@@ -244,6 +244,7 @@ def populate_pr_rates_from_source(doc, method=None) -> None:
     """Server-side: allow zero qty on Draft Purchase Receipts (for carton counting) and populate zero rates from linked PO/PI items."""
     if cint(doc.docstatus) == 0:
         doc.flags.allow_zero_qty = True
+    has_zero_ref_rate = False
     for row in doc.get("items") or []:
         if flt(row.rate) > 0:
             continue
@@ -272,9 +273,14 @@ def populate_pr_rates_from_source(doc, method=None) -> None:
             row.price_list_rate = src_rate
             if cint(row.get("allow_zero_valuation_rate")):
                 row.allow_zero_valuation_rate = 0
-        elif cint(doc.docstatus) == 0:
-            # Warehouse staff cannot see or edit buying rates; allow saving Draft PRs even if rate is 0
-            row.allow_zero_valuation_rate = 1
+        else:
+            if has_ref:
+                has_zero_ref_rate = True
+            if cint(doc.docstatus) == 0:
+                # Warehouse staff cannot see or edit buying rates; allow saving Draft PRs even if rate is 0
+                row.allow_zero_valuation_rate = 1
+    if has_zero_ref_rate:
+        doc.buying_price_list = None
 
 
 @frappe.whitelist()
