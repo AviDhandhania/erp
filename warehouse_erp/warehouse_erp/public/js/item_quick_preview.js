@@ -193,98 +193,106 @@
 		scheduleHide();
 	});
 
-	// Ensure Photo column cells never clip 56px images
-	if (!$("#erp-photo-col-style").length) {
-		$(`<style id="erp-photo-col-style">
-			.grid-row [data-fieldname="custom_item_image"],
-			.grid-row [data-fieldname="custom_item_image"] .static-area,
-			.grid-row [data-fieldname="custom_item_image"] .field-area {
-				height: auto !important;
-				max-height: none !important;
-				overflow: visible !important;
-				padding-top: 2px !important;
-				padding-bottom: 2px !important;
-			}
-			.grid-row:has([data-fieldname="custom_item_image"] img) {
-				min-height: 62px !important;
-			}
-		</style>`).appendTo("head");
-	}
-
-	function setPhotoFormatter(frm, childDt) {
-		const df = frappe.meta.get_docfield(childDt, "custom_item_image", frm.docname);
-		if (df && !df.__photoFormatted) {
-			df.__photoFormatted = true;
-			df.formatter = (value) => {
-				if (!value) return "";
-				const e = frappe.utils.escape_html;
-				return `<img src="${e(value)}" class="erp-col-item-photo" alt="" style="width:54px;height:54px;object-fit:contain;border-radius:6px;border:1px solid var(--border-color);background:#fff;display:block;margin:2px auto;" />`;
-			};
+	function renderItemPhotosSection(frm) {
+		const field = frm.fields_dict.custom_item_photos_html;
+		if (!field || !field.$wrapper) return;
+		const $w = field.$wrapper;
+		const codes = [
+			...new Set(
+				(frm.doc.items || frm.doc.locations || [])
+					.map((r) => (r.item_code || "").trim())
+					.filter(Boolean)
+			),
+		];
+		if (!codes.length) {
+			$w.html(
+				`<div class="text-muted" style="font-size:12px;padding:8px 0;">${__("Add an item above to view its clothing photo and details here.")}</div>`
+			);
+			return;
 		}
-	}
 
-	function decorateGridItemThumbnails(frm) {
-		const gridField = frm.fields_dict.items || frm.fields_dict.locations;
-		if (!gridField || !gridField.grid || !gridField.grid.wrapper) return;
-		const rowsByName = {};
-		(frm.doc.items || frm.doc.locations || []).forEach((r) => {
-			if (r.name) rowsByName[r.name] = r;
-		});
+		Promise.all(
+			codes.map(
+				(code) =>
+					new Promise((resolve) => {
+						fetchItemPreview(code, (d) => resolve(d));
+					})
+			)
+		).then((items) => {
+			const valid = items.filter(Boolean);
+			if (!valid.length) {
+				$w.html("");
+				return;
+			}
+			const e = frappe.utils.escape_html;
+			const cards = valid
+				.map((d) => {
+					const img = d.image
+						? `<img src="${e(d.image)}" alt="${e(d.item_name || d.item_code)}" style="width:100%;height:170px;object-fit:contain;border-radius:6px;background:#fff;border:1px solid var(--border-color);margin-bottom:8px;display:block;" />`
+						: `<div style="width:100%;height:170px;border-radius:6px;border:1px dashed var(--border-color);display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:12px;margin-bottom:8px;">${__("No Clothing Image")}</div>`;
 
-		gridField.grid.wrapper.find(".grid-row:not(.grid-heading-row)").each(function () {
-			const $row = $(this);
-			const rowName = $row.attr("data-name");
-			const docRow = rowName ? rowsByName[rowName] : null;
-			const $photoCell = $row.find('[data-fieldname="custom_item_image"]');
-			const $itemCell = $row.find('[data-fieldname="item_code"]');
-			if (!$photoCell.length) return;
-			const code = (docRow && docRow.item_code) || extractItemCodeFromEl($itemCell[0]);
-			if (!code) return;
-			const $st = $photoCell.find(".static-area");
-			const $fa = $photoCell.find(".field-area");
-			const hasBoth =
-				$photoCell.attr("data-thumb-code") === code &&
-				(!$st.length || $st.find(".erp-col-item-photo").length) &&
-				(!$fa.length || $fa.find(".erp-col-item-photo").length);
-			if (hasBoth) return;
-			$photoCell.attr("data-thumb-code", code);
-			fetchItemPreview(code, (data) => {
-				if (!data || !data.image || $photoCell.attr("data-thumb-code") !== code) return;
-				if (docRow && !docRow.custom_item_image) {
-					docRow.custom_item_image = data.image;
-				}
-				const e = frappe.utils.escape_html;
-				const imgTag = `<img src="${e(data.image)}" class="erp-col-item-photo" alt="${e(data.item_name || "")}" style="width:54px;height:54px;object-fit:contain;border-radius:6px;border:1px solid var(--border-color);background:#fff;display:block;margin:2px auto;" />`;
-				if ($st.length && !$st.find(".erp-col-item-photo").length) $st.html(imgTag);
-				if ($fa.length && !$fa.find(".erp-col-item-photo").length) $fa.html(imgTag);
-			});
+					const rows = [
+						[__("Article No"), d.article_number],
+						[__("Size"), d.size],
+						[__("Colour"), d.colour],
+						[__("Brand"), d.brand],
+						[__("Category"), d.category],
+						[__("Product Type"), d.product_type],
+						[__("Fit"), d.fit],
+						[__("Pattern"), d.pattern],
+						[__("Barcode"), d.barcode],
+					]
+						.filter(([, val]) => val)
+						.map(
+							([lbl, val]) =>
+								`<div style="display:flex;justify-content:space-between;font-size:11px;padding:2px 0;border-bottom:1px solid var(--border-color, #f0f0f0);">
+									<span class="text-muted">${e(lbl)}</span>
+									<span style="font-weight:500;">${e(val)}</span>
+								</div>`
+						)
+						.join("");
+
+					return `
+						<div style="border:1px solid var(--border-color);border-radius:8px;padding:10px;background:var(--card-bg, #fff);">
+							${img}
+							<div style="font-weight:600;font-size:13px;line-height:1.3;">${e(d.item_code)}</div>
+							<div class="text-muted" style="font-size:12px;margin-bottom:6px;">${e(d.item_name || "")}</div>
+							<div>${rows}</div>
+						</div>
+					`;
+				})
+				.join("");
+
+			$w.html(`
+				<div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(220px, 1fr));gap:12px;padding:6px 0 10px;">
+					${cards}
+				</div>
+			`);
 		});
 	}
 
 	[
-		["Purchase Order", "Purchase Order Item"],
-		["Purchase Receipt", "Purchase Receipt Item"],
-		["Purchase Invoice", "Purchase Invoice Item"],
-		["Sales Order", "Sales Order Item"],
-		["Delivery Note", "Delivery Note Item"],
-		["Sales Invoice", "Sales Invoice Item"],
-		["Stock Entry", "Stock Entry Detail"],
-		["Pick List", "Pick List Item"],
-		["Stock Reconciliation", "Stock Reconciliation Item"],
-	].forEach(([dt, childDt]) => {
+		"Purchase Order",
+		"Purchase Receipt",
+		"Purchase Invoice",
+		"Sales Order",
+		"Delivery Note",
+		"Sales Invoice",
+		"Stock Entry",
+		"Stock Reconciliation",
+	].forEach((dt) => {
 		frappe.ui.form.on(dt, {
-			onload(frm) {
-				setPhotoFormatter(frm, childDt);
-			},
 			refresh(frm) {
-				setPhotoFormatter(frm, childDt);
-				setTimeout(() => decorateGridItemThumbnails(frm), 120);
+				renderItemPhotosSection(frm);
 			},
 			items_add(frm) {
-				setTimeout(() => decorateGridItemThumbnails(frm), 120);
+				setTimeout(() => renderItemPhotosSection(frm), 80);
+			},
+			items_remove(frm) {
+				setTimeout(() => renderItemPhotosSection(frm), 80);
 			},
 			items_on_form_rendered(frm) {
-				setTimeout(() => decorateGridItemThumbnails(frm), 80);
+				renderItemPhotosSection(frm);
 			},
 		});
 	});
@@ -297,16 +305,11 @@
 		"Delivery Note Item",
 		"Sales Invoice Item",
 		"Stock Entry Detail",
-		"Pick List Item",
 		"Stock Reconciliation Item",
 	].forEach((cdt) => {
 		frappe.ui.form.on(cdt, {
 			item_code(frm) {
-				setTimeout(() => decorateGridItemThumbnails(frm), 120);
-				setTimeout(() => decorateGridItemThumbnails(frm), 500);
-			},
-			custom_item_image(frm) {
-				setTimeout(() => decorateGridItemThumbnails(frm), 50);
+				setTimeout(() => renderItemPhotosSection(frm), 120);
 			},
 		});
 	});

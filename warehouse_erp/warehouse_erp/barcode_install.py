@@ -120,42 +120,36 @@ def _create_custom_fields():
             }
         ],
     }
-    photo_field = {
-        "fieldname": "custom_item_image",
-        "label": "Photo",
-        "fieldtype": "Data",
-        "insert_after": "item_code",
-        "fetch_from": "item_code.image",
-        "read_only": 1,
-        "in_list_view": 1,
-        "columns": 1,
-    }
-    for item_dt in (
-        "Purchase Order Item",
-        "Purchase Receipt Item",
-        "Purchase Invoice Item",
-        "Sales Order Item",
-        "Delivery Note Item",
-        "Sales Invoice Item",
+    photo_section_fields = [
+        {
+            "fieldname": "custom_item_photos_section",
+            "label": "Item Photos",
+            "fieldtype": "Section Break",
+            "insert_after": "items",
+            "collapsible": 0,
+        },
+        {
+            "fieldname": "custom_item_photos_html",
+            "label": "Item Photos",
+            "fieldtype": "HTML",
+            "insert_after": "custom_item_photos_section",
+        },
+    ]
+    for parent_dt in (
+        "Purchase Order",
+        "Purchase Receipt",
+        "Purchase Invoice",
+        "Sales Order",
+        "Delivery Note",
+        "Sales Invoice",
+        "Stock Entry",
+        "Stock Reconciliation",
     ):
-        custom_fields.setdefault(item_dt, []).append(dict(photo_field))
+        custom_fields.setdefault(parent_dt, []).extend(
+            [dict(f) for f in photo_section_fields]
+        )
 
     create_custom_fields(custom_fields, update=True)
-
-    # Ensure Photo (custom_item_image) fits within Frappe's 10-column grid budget on item tables
-    from frappe.custom.doctype.property_setter.property_setter import make_property_setter
-
-    for item_dt, col_overrides in (
-        ("Purchase Order Item", {"schedule_date": ("columns", 1, "Int"), "warehouse": ("in_list_view", 0, "Check"), "item_code": ("columns", 2, "Int")}),
-        ("Purchase Receipt Item", {"warehouse": ("columns", 1, "Int"), "uom": ("columns", 1, "Int")}),
-        ("Purchase Invoice Item", {"uom": ("columns", 1, "Int")}),
-        ("Sales Order Item", {"delivery_date": ("columns", 1, "Int"), "uom": ("columns", 1, "Int")}),
-        ("Delivery Note Item", {"uom": ("columns", 1, "Int")}),
-        ("Sales Invoice Item", {"uom": ("columns", 1, "Int")}),
-    ):
-        for fname, (prop, val, ptype) in col_overrides.items():
-            if frappe.db.exists("DocField", {"parent": item_dt, "fieldname": fname}):
-                make_property_setter(item_dt, fname, prop, val, ptype)
 
 
 def _ensure_default_templates():
