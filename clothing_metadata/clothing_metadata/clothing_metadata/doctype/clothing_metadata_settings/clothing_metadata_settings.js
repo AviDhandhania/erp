@@ -182,18 +182,11 @@ function _render_metadata_quick_editor(frm) {
         .join("");
 
     wrapper.html(`
-        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px;margin:8px 0 12px;border:1px dashed var(--border-color);border-radius:8px;background:var(--subtle-fg);">
-            <span style="font-weight:600;font-size:12px;">${__("Add New Field:")}</span>
-            <input type="text" class="form-control input-sm cm-new-field" placeholder="${__("Field Name (e.g. Wash, GSM, Collar)")}" style="width:220px;" />
-            <input type="text" class="form-control input-sm cm-new-cat" value="All" placeholder="${__("Category (All / Bottom / Top)")}" style="width:160px;" />
-            <input type="text" class="form-control input-sm cm-new-val" placeholder="${__("First Value (e.g. Stone Wash)")}" style="width:200px;" />
-            <button type="button" class="btn btn-sm btn-success cm-add-field">${__("+ Create Field")}</button>
-        </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:12px;margin:4px 0;">
             ${cards}
         </div>
         <div class="text-muted" style="font-size:11px;margin:8px 0 12px;">
-            ${__("Tip: Add any custom field name above or in the Advanced Table View below. Click Save to automatically create/update the dropdowns on Item and in the Naming Culture Builder.")}
+            ${__("Tip: Add or edit fields in the Advanced Table View below. Click Save to automatically create/update the dropdowns on Item and in the Naming Culture Builder.")}
         </div>
     `);
 
@@ -238,26 +231,6 @@ function _render_metadata_quick_editor(frm) {
             ev.preventDefault();
             addValue(Number($(this).data("idx")));
         }
-    });
-
-    wrapper.find(".cm-add-field").on("click", function () {
-        const fk = (wrapper.find(".cm-new-field").val() || "").trim();
-        const cat = (wrapper.find(".cm-new-cat").val() || "All").trim() || "All";
-        const val = (wrapper.find(".cm-new-val").val() || "").trim();
-        if (!fk || !val) {
-            frappe.show_alert({ message: __("Please enter both a Field Name and a first Value."), indicator: "orange" });
-            return;
-        }
-        frm.add_child("options", {
-            field_key: fk,
-            category: cat,
-            value: val,
-            enabled: 1,
-        });
-        frm.refresh_field("options");
-        frm.dirty();
-        _render_metadata_quick_editor(frm);
-        _render_naming_builder(frm);
     });
 
     wrapper.find(".cm-remove").on("click", function (ev) {
