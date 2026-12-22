@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import frappe
 from frappe.utils import cint
 
@@ -297,11 +299,41 @@ def _generate_item_code(doc) -> str:
     return (doc.get("custom_article_number") or "").strip()
 
 
+def _advance_article_series_if_needed(article_no: str) -> None:
+    """Keep tabSeries and Clothing Metadata Settings.next_article_number in sync when pre-filled."""
+    clean = (article_no or "").strip()
+    if not clean:
+        return
+    prefix = _get_article_prefix()
+    m = re.match(rf"^{re.escape(prefix)}(\d+)$", clean)
+    if not m:
+        return
+    num = cint(m.group(1))
+    row = frappe.db.sql("SELECT current FROM `tabSeries` WHERE name = %s", (prefix,))
+    current = cint(row[0][0]) if row else 0
+    if num > current:
+        if row:
+            frappe.db.sql("UPDATE `tabSeries` SET current = %s WHERE name = %s", (num, prefix))
+        else:
+            frappe.db.sql("INSERT INTO `tabSeries` (name, current) VALUES (%s, %s)", (prefix, num))
+        if frappe.db.exists("DocType", "Clothing Metadata Settings"):
+            frappe.db.set_single_value("Clothing Metadata Settings", "next_article_number", num + 1)
+
+
 def on_item_before_insert(doc, method=None):
     """Auto-generate Article Number and Item Code for new non-variant Items if left blank."""
     _apply_hsn_from_metadata(doc)
-    if not doc.get("variant_of") and not (doc.get("custom_article_number") or "").strip():
-        doc.custom_article_number = _generate_next_article_number()
+    if not doc.get("variant_of"):
+        existing_art = (doc.get("custom_article_number") or "").strip()
+        if not existing_art:
+            doc.custom_article_number = _generate_next_article_number()
+        elif frappe.db.exists("Item", {"custom_article_number": existing_art, "name": ["!=", doc.name or ""]}):
+            new_art = _generate_next_article_number()
+            if (doc.get("item_code") or "").strip() == existing_art:
+                doc.item_code = new_art
+            doc.custom_article_number = new_art
+        else:
+            _advance_article_series_if_needed(existing_art)
     if not (doc.get("item_code") or "").strip() and doc.get("custom_article_number"):
         doc.item_code = _generate_item_code(doc)
 
