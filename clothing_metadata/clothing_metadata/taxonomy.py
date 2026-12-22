@@ -158,75 +158,25 @@ def get_clothing_metadata_options(
 
 
 @frappe.whitelist()
-def get_hsn_taxes(hsn_code: str | None = None) -> list[dict]:
-    """Return Item Tax rows configured on a GST HSN Code."""
+def get_hsn_tax_summary(hsn_code: str | None = None) -> str:
+    """Return comma-separated Item Tax Templates configured on a GST HSN Code."""
     code = (hsn_code or "").strip()
     if not code:
-        return []
-    return frappe.get_all(
+        return ""
+    rows = frappe.get_all(
         "Item Tax",
         filters={"parenttype": "GST HSN Code", "parent": code},
-        fields=["item_tax_template", "tax_category", "valid_from", "minimum_net_rate", "maximum_net_rate"],
+        fields=["item_tax_template", "tax_category"],
         order_by="idx asc",
     )
-
-
-@frappe.whitelist(methods=["POST"])
-def set_hsn_taxes(hsn_code: str, taxes: str | list[dict]) -> list[dict]:
-    """Update Item Tax rows on a GST HSN Code (affects all items using this HSN)."""
-    frappe.has_permission("GST HSN Code", "write", throw=True)
-    code = (hsn_code or "").strip()
-    if not code or not frappe.db.exists("GST HSN Code", code):
-        frappe.throw(_("Valid GST HSN Code is required."))
-    rows = json.loads(taxes) if isinstance(taxes, str) else (taxes or [])
-    hsn_doc = frappe.get_doc("GST HSN Code", code)
-    hsn_doc.set("taxes", [])
+    parts = []
     for r in rows:
         tpl = (r.get("item_tax_template") or "").strip()
         if not tpl:
             continue
-        entry = {"item_tax_template": tpl}
-        if (r.get("tax_category") or "").strip():
-            entry["tax_category"] = (r.get("tax_category") or "").strip()
-        hsn_doc.append("taxes", entry)
-    hsn_doc.save()
-    return get_hsn_taxes(code)
-
-
-def _sync_item_taxes_to_hsn(doc) -> None:
-    code = (doc.get("gst_hsn_code") or "").strip()
-    if not code or not frappe.db.exists("GST HSN Code", code):
-        return
-    if not frappe.has_permission("GST HSN Code", "write"):
-        return
-    item_rows = [
-        {
-            "item_tax_template": r.get("item_tax_template"),
-            "tax_category": r.get("tax_category") or "",
-            "valid_from": r.get("valid_from"),
-            "minimum_net_rate": r.get("minimum_net_rate") or 0,
-            "maximum_net_rate": r.get("maximum_net_rate") or 0,
-        }
-        for r in (doc.get("taxes") or [])
-        if r.get("item_tax_template")
-    ]
-    hsn_doc = frappe.get_doc("GST HSN Code", code)
-    existing_rows = [
-        {
-            "item_tax_template": r.get("item_tax_template"),
-            "tax_category": r.get("tax_category") or "",
-            "valid_from": r.get("valid_from"),
-            "minimum_net_rate": r.get("minimum_net_rate") or 0,
-            "maximum_net_rate": r.get("maximum_net_rate") or 0,
-        }
-        for r in (hsn_doc.get("taxes") or [])
-        if r.get("item_tax_template")
-    ]
-    if item_rows != existing_rows:
-        hsn_doc.set("taxes", [])
-        for r in item_rows:
-            hsn_doc.append("taxes", r)
-        hsn_doc.save()
+        cat = (r.get("tax_category") or "").strip()
+        parts.append(f"{tpl} ({cat})" if cat else tpl)
+    return ", ".join(parts)
 
 
 @frappe.whitelist()
@@ -355,6 +305,10 @@ def on_item_before_insert(doc, method=None):
 def on_item_validate(doc, method=None):
     """Auto-generate Article Number, Item Code, and item_name from Clothing Metadata Naming Culture."""
     _apply_hsn_from_metadata(doc)
+    if doc.get("gst_hsn_code"):
+        doc.custom_hsn_tax_summary = get_hsn_tax_summary(doc.gst_hsn_code)
+    elif doc.meta.has_field("custom_hsn_tax_summary"):
+        doc.custom_hsn_tax_summary = ""
     if not doc.get("variant_of") and not (doc.get("custom_article_number") or "").strip():
         doc.custom_article_number = _generate_next_article_number()
     if not (doc.get("item_code") or "").strip() and doc.get("custom_article_number"):

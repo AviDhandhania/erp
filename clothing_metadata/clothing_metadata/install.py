@@ -32,10 +32,11 @@ def ensure_item_clothing_metadata_fields():
                     "depends_on": "eval:doc.has_variants",
                 },
                 {
-                    "fieldname": "custom_hsn_tax_editor",
-                    "label": "HSN Tax Details",
-                    "fieldtype": "HTML",
+                    "fieldname": "custom_hsn_tax_summary",
+                    "label": "HSN Taxes",
+                    "fieldtype": "Data",
                     "insert_after": "gst_hsn_code",
+                    "read_only": 1,
                 },
             ]
         },
