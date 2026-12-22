@@ -186,7 +186,7 @@
 					renderPopover(data, target);
 				}
 			});
-		}, 150);
+		}, 550);
 	});
 
 	$(document).on("mouseleave", HOVER_SELECTOR, function () {
