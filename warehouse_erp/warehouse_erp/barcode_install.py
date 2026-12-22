@@ -48,13 +48,13 @@ def _create_custom_fields():
                 "fieldname": "custom_article_number",
                 "label": "Article Number",
                 "fieldtype": "Data",
-                "insert_after": "custom_barcode_symbology",
+                "insert_after": "item_code",
                 "search_index": 1,
             },
             {
                 "fieldname": "custom_barcode_col_break",
                 "fieldtype": "Column Break",
-                "insert_after": "custom_article_number",
+                "insert_after": "custom_barcode_symbology",
             },
         ],
         "Purchase Receipt Item": [
