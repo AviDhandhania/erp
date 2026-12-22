@@ -11,8 +11,13 @@ except Exception:
 
 
 def _single_site(handler):
+    import frappe.app
+
+    site = os.environ.get("FRAPPE_SITE", "clothing.local")
+    frappe.app._site = site
+
     def application(environ, start_response):
-        environ["HTTP_X_FRAPPE_SITE_NAME"] = os.environ.get("FRAPPE_SITE", "clothing.local")
+        environ["HTTP_X_FRAPPE_SITE_NAME"] = site
         return handler(environ, start_response)
     return application
 
