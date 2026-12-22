@@ -12,6 +12,13 @@ frappe.ui.form.on("Item", {
                 () => frappe.set_route("Form", "Clothing Metadata Settings"),
                 __("Clothing Metadata")
             );
+            if (frm.doc.gst_hsn_code) {
+                frm.add_custom_button(
+                    __("Set HSN Tax"),
+                    () => _open_set_hsn_tax_dialog(frm),
+                    __("Clothing Metadata")
+                );
+            }
         }
     },
     gst_hsn_code(frm) {
@@ -54,6 +61,54 @@ function _prefill_article_and_item_code(frm) {
             }
         },
     });
+}
+
+function _open_set_hsn_tax_dialog(frm) {
+    const hsn = (frm.doc.gst_hsn_code || "").trim();
+    if (!hsn) {
+        frappe.msgprint(__("Please select an HSN/SAC code first."));
+        return;
+    }
+    const d = new frappe.ui.Dialog({
+        title: __("Set GST Tax for HSN {0}", [hsn]),
+        fields: [
+            {
+                fieldname: "item_tax_template",
+                fieldtype: "Link",
+                options: "Item Tax Template",
+                label: __("Item Tax Template"),
+                reqd: 1,
+            },
+            {
+                fieldname: "tax_category",
+                fieldtype: "Link",
+                options: "Tax Category",
+                label: __("Tax Category (Optional)"),
+            },
+        ],
+        primary_action_label: __("Save HSN Tax"),
+        primary_action(values) {
+            frappe.call({
+                method: "clothing_metadata.taxonomy.set_hsn_tax_template",
+                type: "POST",
+                args: {
+                    hsn_code: hsn,
+                    item_tax_template: values.item_tax_template,
+                    tax_category: values.tax_category || "",
+                },
+                freeze: true,
+                callback(r) {
+                    d.hide();
+                    frm.set_value("custom_hsn_tax_summary", r.message || "");
+                    frappe.show_alert({
+                        message: __("Updated GST tax for HSN {0}", [hsn]),
+                        indicator: "green",
+                    });
+                },
+            });
+        },
+    });
+    d.show();
 }
 
 function _update_hsn_tax_summary(frm) {

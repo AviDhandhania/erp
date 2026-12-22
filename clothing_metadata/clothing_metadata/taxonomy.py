@@ -179,6 +179,27 @@ def get_hsn_tax_summary(hsn_code: str | None = None) -> str:
     return ", ".join(parts)
 
 
+@frappe.whitelist(methods=["POST"])
+def set_hsn_tax_template(
+    hsn_code: str, item_tax_template: str, tax_category: str | None = None
+) -> str:
+    """Set or update the Item Tax Template on a GST HSN Code from the Item form."""
+    frappe.has_permission("GST HSN Code", "write", throw=True)
+    code = (hsn_code or "").strip()
+    tpl = (item_tax_template or "").strip()
+    cat = (tax_category or "").strip()
+    if not code or not tpl:
+        frappe.throw(_("HSN Code and Item Tax Template are required."))
+    hsn_doc = frappe.get_doc("GST HSN Code", code)
+    hsn_doc.set("taxes", [])
+    row = {"item_tax_template": tpl}
+    if cat:
+        row["tax_category"] = cat
+    hsn_doc.append("taxes", row)
+    hsn_doc.save()
+    return get_hsn_tax_summary(code)
+
+
 @frappe.whitelist()
 def get_hsn_for_metadata(category: str | None = None, product_type: str | None = None) -> str:
     """Return configured GST HSN Code for the given Product Type or Category."""
