@@ -193,6 +193,36 @@
 		scheduleHide();
 	});
 
+	// Ensure Photo column cells never clip 56px images
+	if (!$("#erp-photo-col-style").length) {
+		$(`<style id="erp-photo-col-style">
+			.grid-row [data-fieldname="custom_item_image"],
+			.grid-row [data-fieldname="custom_item_image"] .static-area,
+			.grid-row [data-fieldname="custom_item_image"] .field-area {
+				height: auto !important;
+				max-height: none !important;
+				overflow: visible !important;
+				padding-top: 2px !important;
+				padding-bottom: 2px !important;
+			}
+			.grid-row:has([data-fieldname="custom_item_image"] img) {
+				min-height: 62px !important;
+			}
+		</style>`).appendTo("head");
+	}
+
+	function setPhotoFormatter(frm, childDt) {
+		const df = frappe.meta.get_docfield(childDt, "custom_item_image", frm.docname);
+		if (df && !df.__photoFormatted) {
+			df.__photoFormatted = true;
+			df.formatter = (value) => {
+				if (!value) return "";
+				const e = frappe.utils.escape_html;
+				return `<img src="${e(value)}" class="erp-col-item-photo" alt="" style="width:54px;height:54px;object-fit:contain;border-radius:6px;border:1px solid var(--border-color);background:#fff;display:block;margin:2px auto;" />`;
+			};
+		}
+	}
+
 	function decorateGridItemThumbnails(frm) {
 		const gridField = frm.fields_dict.items || frm.fields_dict.locations;
 		if (!gridField || !gridField.grid || !gridField.grid.wrapper) return;
@@ -214,28 +244,34 @@
 			$photoCell.attr("data-thumb-code", code);
 			fetchItemPreview(code, (data) => {
 				if (!data || !data.image || $photoCell.attr("data-thumb-code") !== code) return;
+				if (docRow && !docRow.custom_item_image) {
+					docRow.custom_item_image = data.image;
+				}
 				const e = frappe.utils.escape_html;
-				const imgTag = `<img src="${e(data.image)}" class="erp-col-item-photo" alt="${e(data.item_name || "")}" style="width:56px;height:56px;object-fit:contain;border-radius:6px;border:1px solid var(--border-color);background:#fff;display:block;margin:2px auto;" />`;
+				const imgTag = `<img src="${e(data.image)}" class="erp-col-item-photo" alt="${e(data.item_name || "")}" style="width:54px;height:54px;object-fit:contain;border-radius:6px;border:1px solid var(--border-color);background:#fff;display:block;margin:2px auto;" />`;
 				$photoCell.find(".static-area").html(imgTag);
 				$photoCell.find(".field-area").html(imgTag);
-				$row.css("min-height", "64px");
 			});
 		});
 	}
 
 	[
-		"Purchase Order",
-		"Purchase Receipt",
-		"Purchase Invoice",
-		"Sales Order",
-		"Delivery Note",
-		"Sales Invoice",
-		"Stock Entry",
-		"Pick List",
-		"Stock Reconciliation",
-	].forEach((dt) => {
+		["Purchase Order", "Purchase Order Item"],
+		["Purchase Receipt", "Purchase Receipt Item"],
+		["Purchase Invoice", "Purchase Invoice Item"],
+		["Sales Order", "Sales Order Item"],
+		["Delivery Note", "Delivery Note Item"],
+		["Sales Invoice", "Sales Invoice Item"],
+		["Stock Entry", "Stock Entry Detail"],
+		["Pick List", "Pick List Item"],
+		["Stock Reconciliation", "Stock Reconciliation Item"],
+	].forEach(([dt, childDt]) => {
 		frappe.ui.form.on(dt, {
+			onload(frm) {
+				setPhotoFormatter(frm, childDt);
+			},
 			refresh(frm) {
+				setPhotoFormatter(frm, childDt);
 				setTimeout(() => decorateGridItemThumbnails(frm), 120);
 			},
 			items_add(frm) {
