@@ -35,6 +35,7 @@ after_migrate = "warehouse_erp.install.after_migrate"
 app_include_js = [
 	"/assets/warehouse_erp/js/clothing_scanner.js",
 	"/assets/warehouse_erp/js/warehouse_ui_helper.js",
+	"/assets/warehouse_erp/js/item_quick_preview.js",
 ]
 
 doctype_js = {

@@ -265,3 +265,55 @@ def populate_pr_rates_from_source(doc, method=None) -> None:
         if src_rate > 0:
             row.rate = src_rate
             row.price_list_rate = src_rate
+
+
+@frappe.whitelist()
+def get_item_quick_preview(item_code: str) -> dict[str, Any]:
+    """Return safe visual & identification details (image, article no, size, colour, metadata, barcode) for an Item (no buying prices)."""
+    frappe.has_permission("Item", "read", throw=True)
+    code = (item_code or "").strip()
+    if not code or not frappe.db.exists("Item", code):
+        return {}
+    doc = frappe.get_doc("Item", code)
+    from warehouse_erp.barcode_numbering import extract_item_metadata
+
+    meta = extract_item_metadata(doc)
+    image = (doc.get("image") or "").strip()
+    if not image and doc.get("variant_of"):
+        image = (frappe.db.get_value("Item", doc.variant_of, "image") or "").strip()
+    if not image:
+        # Check Clothing Product Image child table on item or template
+        for parent_code in [code, doc.get("variant_of")]:
+            if not parent_code:
+                continue
+            img_row = frappe.db.get_value(
+                "Clothing Product Image",
+                {"parent": parent_code},
+                "image",
+                order_by="idx asc",
+            )
+            if img_row:
+                image = img_row
+                break
+
+    def _meta_val(field: str) -> str:
+        val = (doc.get(field) or "").strip()
+        if not val and doc.get("variant_of"):
+            val = (frappe.db.get_value("Item", doc.variant_of, field) or "").strip()
+        return val
+
+    return {
+        "item_code": doc.item_code,
+        "item_name": doc.item_name,
+        "image": image,
+        "brand": _meta_val("brand"),
+        "item_group": doc.item_group or "",
+        "stock_uom": doc.stock_uom or "",
+        "article_number": meta.get("article_number") or "",
+        "size": meta.get("size") or "",
+        "colour": meta.get("colour") or "",
+        "category": _meta_val("custom_clothing_category"),
+        "product_type": _meta_val("custom_clothing_product_type"),
+        "fit": _meta_val("custom_clothing_fit"),
+        "barcode": (doc.get("custom_primary_barcode") or "").strip(),
+    }
