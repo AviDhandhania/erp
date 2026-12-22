@@ -299,7 +299,7 @@ def build_labels_html(
 <style>
 @page {{
     size: {width_mm}mm {height_mm}mm;
-    margin: 0;
+    margin: 0mm;
 }}
 * {{
     box-sizing: border-box;
@@ -321,6 +321,8 @@ html, body {{
     background: #ffffff;
     page-break-after: always;
     break-after: page;
+    page-break-inside: avoid;
+    break-inside: avoid;
     overflow: hidden;
     display: flex;
     flex-direction: column;
@@ -410,6 +412,25 @@ html, body {{
     .label-page {{
         border-radius: 2mm;
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+    }}
+}}
+@media print {{
+    html, body {{
+        width: {width_mm}mm !important;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        display: block !important;
+    }}
+    .label-page {{
+        width: {width_mm}mm !important;
+        height: {max(height_mm - 0.5, 10):.1f}mm !important;
+        margin: 0 !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        page-break-inside: avoid;
+        break-inside: avoid;
     }}
 }}
 </style>
