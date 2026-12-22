@@ -3,9 +3,9 @@ frappe.listview_settings["GST HSN Code"] = {
 		listview.page.add_inner_button(__("With Taxes Only"), () => {
 			frappe.call({
 				method: "gst_intelligence.api.get_hsn_codes_with_taxes",
-				callback(r) {
+				async callback(r) {
 					const names = r.message || [];
-					listview.filter_area.clear();
+					await listview.filter_area.clear();
 					if (!names.length) {
 						frappe.show_alert({
 							message: __("No GST HSN Codes have taxes configured."),
@@ -13,7 +13,7 @@ frappe.listview_settings["GST HSN Code"] = {
 						});
 						return;
 					}
-					listview.filter_area.add([["GST HSN Code", "name", "in", names]]);
+					await listview.filter_area.add([["GST HSN Code", "name", "in", names]]);
 				},
 			});
 		});
