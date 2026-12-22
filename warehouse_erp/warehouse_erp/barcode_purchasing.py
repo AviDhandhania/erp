@@ -248,15 +248,18 @@ def populate_pr_rates_from_source(doc, method=None) -> None:
         if flt(row.rate) > 0:
             continue
         src_rate = 0.0
+        has_ref = False
         if row.get("purchase_order_item"):
+            has_ref = True
             src_rate = flt(
                 frappe.db.get_value("Purchase Order Item", row.purchase_order_item, "rate")
             )
         elif row.get("purchase_invoice_item"):
+            has_ref = True
             src_rate = flt(
                 frappe.db.get_value("Purchase Invoice Item", row.purchase_invoice_item, "rate")
             )
-        if not src_rate and row.get("item_code"):
+        if not has_ref and not src_rate and row.get("item_code"):
             src_rate = flt(
                 frappe.db.get_value(
                     "Item Price",
