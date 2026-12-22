@@ -168,3 +168,57 @@ def get_po_ordered_quantities(po_items: list[str] | str) -> dict[str, float]:
         fields=["name", "qty"],
     )
     return {r["name"]: flt(r["qty"]) for r in rows}
+
+
+@frappe.whitelist()
+def get_pr_source_items(
+    purchase_orders: list[str] | str | None = None,
+    purchase_invoices: list[str] | str | None = None,
+) -> list[dict[str, Any]]:
+    """Return item codes and source references from linked POs/PIs (no prices) for carton receiving."""
+    if not frappe.has_permission("Purchase Receipt", "read"):
+        frappe.throw(_("Not permitted"), frappe.PermissionError)
+    if isinstance(purchase_orders, str):
+        purchase_orders = frappe.parse_json(purchase_orders) or []
+    if isinstance(purchase_invoices, str):
+        purchase_invoices = frappe.parse_json(purchase_invoices) or []
+
+    out: list[dict[str, Any]] = []
+    pos = [str(p).strip() for p in (purchase_orders or []) if p]
+    pis = [str(p).strip() for p in (purchase_invoices or []) if p]
+
+    if pos:
+        for r in frappe.get_all(
+            "Purchase Order Item",
+            filters={"parent": ["in", pos]},
+            fields=["name", "parent", "item_code", "qty", "uom", "warehouse"],
+            order_by="idx asc",
+        ):
+            out.append(
+                {
+                    "item_code": r["item_code"],
+                    "ordered_qty": flt(r["qty"]),
+                    "uom": r.get("uom") or "",
+                    "warehouse": r.get("warehouse") or "",
+                    "purchase_order": r["parent"],
+                    "purchase_order_item": r["name"],
+                }
+            )
+    if pis:
+        for r in frappe.get_all(
+            "Purchase Invoice Item",
+            filters={"parent": ["in", pis]},
+            fields=["name", "parent", "item_code", "qty", "uom", "warehouse"],
+            order_by="idx asc",
+        ):
+            out.append(
+                {
+                    "item_code": r["item_code"],
+                    "ordered_qty": flt(r["qty"]),
+                    "uom": r.get("uom") or "",
+                    "warehouse": r.get("warehouse") or "",
+                    "purchase_invoice": r["parent"],
+                    "purchase_invoice_item": r["name"],
+                }
+            )
+    return out
