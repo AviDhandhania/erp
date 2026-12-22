@@ -92,6 +92,7 @@ doc_events = {
 		"on_trash": "warehouse_erp.barcode_generator.on_item_trash",
 	},
 	"Purchase Receipt": {
+		"before_validate": "warehouse_erp.barcode_purchasing.populate_pr_rates_from_source",
 		"validate": "warehouse_erp.barcode_purchasing.on_purchase_receipt_validate",
 		"on_submit": "warehouse_erp.barcode_purchasing.on_purchase_receipt_submit",
 	},

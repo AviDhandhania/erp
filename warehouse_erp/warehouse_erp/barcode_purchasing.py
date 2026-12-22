@@ -238,3 +238,30 @@ def validate_po_no_duplicate_items(doc, method=None) -> None:
                 )
             )
         seen[code] = row.idx or len(seen) + 1
+
+
+def populate_pr_rates_from_source(doc, method=None) -> None:
+    """Server-side: populate zero rates on Purchase Receipt items from linked PO/PI items without exposing rates to warehouse UI."""
+    for row in doc.get("items") or []:
+        if flt(row.rate) > 0:
+            continue
+        src_rate = 0.0
+        if row.get("purchase_order_item"):
+            src_rate = flt(
+                frappe.db.get_value("Purchase Order Item", row.purchase_order_item, "rate")
+            )
+        elif row.get("purchase_invoice_item"):
+            src_rate = flt(
+                frappe.db.get_value("Purchase Invoice Item", row.purchase_invoice_item, "rate")
+            )
+        if not src_rate and row.get("item_code"):
+            src_rate = flt(
+                frappe.db.get_value(
+                    "Item Price",
+                    {"item_code": row.item_code, "buying": 1},
+                    "price_list_rate",
+                )
+            )
+        if src_rate > 0:
+            row.rate = src_rate
+            row.price_list_rate = src_rate
