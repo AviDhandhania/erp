@@ -241,7 +241,9 @@ def validate_po_no_duplicate_items(doc, method=None) -> None:
 
 
 def populate_pr_rates_from_source(doc, method=None) -> None:
-    """Server-side: populate zero rates on Purchase Receipt items from linked PO/PI items without exposing rates to warehouse UI."""
+    """Server-side: allow zero qty on Draft Purchase Receipts (for carton counting) and populate zero rates from linked PO/PI items."""
+    if cint(doc.docstatus) == 0:
+        doc.flags.allow_zero_qty = True
     for row in doc.get("items") or []:
         if flt(row.rate) > 0:
             continue

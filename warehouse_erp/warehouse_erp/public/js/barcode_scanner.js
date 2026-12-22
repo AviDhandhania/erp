@@ -446,17 +446,6 @@ function _open_add_carton_dialog(frm) {
                         });
                     }
                 });
-                // Remove uncounted 0-qty rows before saving so ERPNext does not reject qty=0 rows
-                const zeroRows = (frm.doc.items || []).filter((r) => flt(r.qty) <= 0);
-                frm.doc.items = (frm.doc.items || []).filter((r) => flt(r.qty) > 0);
-                zeroRows.forEach((r) => {
-                    if (r.doctype && r.name) {
-                        frappe.model.remove_from_locals(r.doctype, r.name);
-                    }
-                });
-                frm.doc.items.forEach((r, i) => {
-                    r.idx = i + 1;
-                });
                 frm.refresh_field("items");
                 if (frm.fields_dict.custom_carton_log) {
                     frm.refresh_field("custom_carton_log");
