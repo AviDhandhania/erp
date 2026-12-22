@@ -56,14 +56,27 @@ function _get_all_naming_tokens(frm) {
         { key: "custom_clothing_fit", label: "Fit", sample: "Flare" },
         { key: "custom_clothing_pattern", label: "Pattern", sample: "Plain Weave" },
     ];
-    const seen = new Set(base.map((t) => t.key));
+    const byKey = {};
+    base.forEach((t) => { byKey[t.key] = t; });
+    const updatedFromOptions = new Set();
+
     (frm.doc.options || []).forEach((r) => {
+        if (!cint(r.enabled)) return;
         const fk = (r.field_key || "").trim();
         if (!fk) return;
         const key = _slugify_field_key(fk);
-        if (key && !seen.has(key)) {
-            seen.add(key);
-            base.push({ key, label: fk, sample: r.value || fk });
+        if (!key) return;
+        const sample = (r.abbreviation || "").trim() || (r.value || "").trim() || fk;
+        if (byKey[key]) {
+            if (!updatedFromOptions.has(key)) {
+                byKey[key].sample = sample;
+                updatedFromOptions.add(key);
+            }
+        } else {
+            const entry = { key, label: fk, sample };
+            base.push(entry);
+            byKey[key] = entry;
+            updatedFromOptions.add(key);
         }
     });
     return base;
