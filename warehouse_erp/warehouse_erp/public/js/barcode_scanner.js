@@ -251,6 +251,7 @@ function _open_add_carton_dialog(frm) {
                         label: __("Item"),
                         in_list_view: 1,
                         reqd: 1,
+                        get_query: () => ({ filters: { has_variants: 0, disabled: 0 } }),
                     },
                     {
                         fieldname: "qty",
