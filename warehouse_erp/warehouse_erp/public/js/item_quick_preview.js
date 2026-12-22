@@ -1,5 +1,59 @@
 (() => {
 	const _cache = new Map();
+	let _hoverTimer = null;
+	let _hideTimer = null;
+	let _activeCode = "";
+
+	function disableNativeItemLinkPreview() {
+		if (frappe.boot && Array.isArray(frappe.boot.link_preview_doctypes)) {
+			frappe.boot.link_preview_doctypes = frappe.boot.link_preview_doctypes.filter(
+				(d) => d !== "Item"
+			);
+		}
+	}
+	disableNativeItemLinkPreview();
+	$(document).ready(disableNativeItemLinkPreview);
+
+	function getPopover() {
+		let $pop = $("#erp-item-hover-popover");
+		if (!$pop.length) {
+			$pop = $(`
+				<div id="erp-item-hover-popover" style="
+					display:none;
+					position:fixed;
+					z-index:1060;
+					width:310px;
+					background:var(--card-bg, #fff);
+					border:1px solid var(--border-color, #d1d8dd);
+					border-radius:10px;
+					box-shadow:0 12px 32px rgba(0,0,0,0.18);
+					padding:12px;
+					pointer-events:auto;
+				"></div>
+			`).appendTo("body");
+
+			$pop.on("mouseenter", () => {
+				if (_hideTimer) {
+					clearTimeout(_hideTimer);
+					_hideTimer = null;
+				}
+			});
+			$pop.on("mouseleave", () => scheduleHide());
+		}
+		return $pop;
+	}
+
+	function scheduleHide() {
+		if (_hoverTimer) {
+			clearTimeout(_hoverTimer);
+			_hoverTimer = null;
+		}
+		if (_hideTimer) clearTimeout(_hideTimer);
+		_hideTimer = setTimeout(() => {
+			_activeCode = "";
+			$("#erp-item-hover-popover").hide();
+		}, 160);
+	}
 
 	function fetchItemPreview(itemCode, cb) {
 		const code = String(itemCode || "").trim();
@@ -16,72 +70,126 @@
 		});
 	}
 
-	function toLinkPreviewData(d) {
-		const out = {
-			preview_image: d.image || "",
-			preview_title: d.item_name || d.item_code,
-			name: d.item_code,
-		};
-		if (d.article_number) out[__("Article No")] = d.article_number;
-		if (d.size) out[__("Size")] = d.size;
-		if (d.colour) out[__("Colour")] = d.colour;
-		if (d.brand) out[__("Brand")] = d.brand;
-		if (d.category) out[__("Category")] = d.category;
-		if (d.product_type) out[__("Product Type")] = d.product_type;
-		if (d.fit) out[__("Fit")] = d.fit;
-		if (d.pattern) out[__("Pattern")] = d.pattern;
-		if (d.barcode) out[__("Barcode")] = d.barcode;
-		return out;
-	}
+	function renderPopover(d, anchorEl) {
+		disableNativeItemLinkPreview();
+		$(".link-preview-popover").hide();
+		const e = frappe.utils.escape_html;
+		const $pop = getPopover();
 
-	function patchLinkPreview() {
-		if (!frappe.ui || !frappe.ui.LinkPreview || frappe.ui.LinkPreview.prototype.__clothingPatched) {
-			return false;
+		const imgHtml = d.image
+			? `<img src="${e(d.image)}" alt="${e(d.item_name)}" style="width:100%;height:220px;object-fit:cover;border-radius:8px;border:1px solid var(--border-color);margin-bottom:10px;background:#f8f9fa;display:block;" />`
+			: `<div style="width:100%;height:130px;border-radius:8px;border:1px dashed var(--border-color);display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:12px;margin-bottom:10px;">${__("No Clothing Image")}</div>`;
+
+		const details = [
+			[__("Article No"), d.article_number],
+			[__("Size"), d.size],
+			[__("Colour"), d.colour],
+			[__("Brand"), d.brand],
+			[__("Category"), d.category],
+			[__("Product Type"), d.product_type],
+			[__("Fit"), d.fit],
+			[__("Pattern"), d.pattern],
+			[__("Barcode"), d.barcode],
+		]
+			.filter(([, val]) => val)
+			.map(
+				([lbl, val]) =>
+					`<div style="display:flex;justify-content:space-between;font-size:12px;padding:2px 0;border-bottom:1px solid var(--border-color, #f0f0f0);">
+						<span class="text-muted">${e(lbl)}</span>
+						<span style="font-weight:500;">${e(val)}</span>
+					</div>`
+			)
+			.join("");
+
+		$pop.html(`
+			${imgHtml}
+			<div style="font-weight:600;font-size:13px;line-height:1.3;">${e(d.item_name)}</div>
+			<div class="text-muted" style="font-size:11px;margin-bottom:6px;">${e(d.item_code)}</div>
+			<div>${details}</div>
+		`);
+
+		const rect = anchorEl.getBoundingClientRect();
+		const popW = 310;
+		const popH = $pop.outerHeight() || 380;
+		let left = rect.right + 10;
+		if (left + popW > window.innerWidth - 12) {
+			left = Math.max(12, rect.left - popW - 10);
 		}
-		const proto = frappe.ui.LinkPreview.prototype;
-		proto.__clothingPatched = true;
+		let top = rect.top;
+		if (top + popH > window.innerHeight - 12) {
+			top = Math.max(12, window.innerHeight - popH - 12);
+		}
+		$pop.css({ left: `${left}px`, top: `${top}px`, display: "block" });
+	}
 
-		const origGetPreviewData = proto.get_preview_data;
-		proto.get_preview_data = function () {
-			if (this.doctype !== "Item") {
-				return origGetPreviewData.call(this);
-			}
-			return new Promise((resolve) => {
-				fetchItemPreview(this.docname, (d) => {
-					resolve(d ? toLinkPreviewData(d) : null);
-				});
+	function extractItemCodeFromEl(el) {
+		const $el = $(el);
+		// 1. Awesomplete / Link dropdown option inside an item_code / Item Link field
+		const $li = $el.closest(".awesomplete li, ul[role='listbox'] li");
+		if ($li.length && $li.closest('[data-fieldname="item_code"], [data-target="Item"], .awesomplete').length) {
+			const strong = $li.find("strong").first().text() || $li.text();
+			const code = String(strong || "").trim().split(/[\s,]+/)[0];
+			if (code) return code;
+		}
+		// 2. Link to Item
+		const $link = $el.closest('a[data-doctype="Item"], a[href*="/app/item/"], a[href*="/desk/item/"]');
+		if ($link.length) {
+			const dv = $link.attr("data-value") || $link.attr("data-name");
+			if (dv) return dv.trim();
+			const href = $link.attr("href") || "";
+			const m = href.match(/\/(?:app|desk)\/item\/([^/?#]+)/);
+			if (m) return decodeURIComponent(m[1]);
+		}
+		// 3. Input with data-target="Item"
+		const $inp = $el.closest('input[data-target="Item"]');
+		if ($inp.length && $inp.val()) {
+			return String($inp.val()).trim();
+		}
+		// 4. Grid cell / field for item_code
+		const $cell = $el.closest('[data-fieldname="item_code"]');
+		if ($cell.length && !$cell.hasClass("grid-heading-row")) {
+			const val =
+				$cell.find("input").val() ||
+				$cell.find("a").attr("data-value") ||
+				$cell.find(".static-area").text() ||
+				$cell.text();
+			const cleaned = String(val || "").trim().split("\n")[0].trim();
+			if (cleaned && cleaned !== "Item" && cleaned !== "Item Code") return cleaned;
+		}
+		return "";
+	}
+
+	const HOVER_SELECTOR = [
+		'[data-fieldname="item_code"]',
+		'input[data-target="Item"]',
+		'a[data-doctype="Item"]',
+		'a[href*="/app/item/"]',
+		'a[href*="/desk/item/"]',
+		'[data-fieldname="item_code"] .awesomplete li',
+		'[data-fieldname="item_code"] ul[role="listbox"] li',
+	].join(", ");
+
+	$(document).on("mouseenter", HOVER_SELECTOR, function () {
+		const code = extractItemCodeFromEl(this);
+		if (!code) return;
+		if (_hideTimer) {
+			clearTimeout(_hideTimer);
+			_hideTimer = null;
+		}
+		if (_activeCode === code && $("#erp-item-hover-popover").is(":visible")) return;
+		if (_hoverTimer) clearTimeout(_hoverTimer);
+		const target = this;
+		_hoverTimer = setTimeout(() => {
+			_activeCode = code;
+			fetchItemPreview(code, (data) => {
+				if (data && _activeCode === code) {
+					renderPopover(data, target);
+				}
 			});
-		};
+		}, 150);
+	});
 
-		const origGetImageHtml = proto.get_image_html;
-		proto.get_image_html = function (preview_data) {
-			if (this.doctype !== "Item") {
-				return origGetImageHtml.call(this, preview_data);
-			}
-			const e = frappe.utils.escape_html;
-			if (preview_data.preview_image) {
-				return `<div style="width:100%;margin-bottom:8px;">
-					<img src="${e(preview_data.preview_image)}" alt="${e(preview_data.preview_title || "")}" style="width:100%;height:220px;object-fit:cover;border-radius:8px;border:1px solid var(--border-color);display:block;background:#f8f9fa;" />
-				</div>`;
-			}
-			return `<div style="width:100%;height:120px;border-radius:8px;border:1px dashed var(--border-color);display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:12px;margin-bottom:8px;">${__("No Clothing Image")}</div>`;
-		};
-
-		const origGetPopoverHtml = proto.get_popover_html;
-		proto.get_popover_html = function (preview_data) {
-			const html = origGetPopoverHtml.call(this, preview_data);
-			if (this.doctype !== "Item") return html;
-			// Stack image above title cleanly for Item preview
-			return html.replace(
-				'<div class="preview-header">',
-				'<div class="preview-header" style="display:block;">'
-			);
-		};
-
-		return true;
-	}
-
-	if (!patchLinkPreview()) {
-		$(document).ready(patchLinkPreview);
-	}
+	$(document).on("mouseleave", HOVER_SELECTOR, function () {
+		scheduleHide();
+	});
 })();
