@@ -158,6 +158,28 @@ def get_clothing_metadata_options(
 
 
 @frappe.whitelist()
+def get_hsn_tax_summary(hsn_code: str | None = None) -> str:
+    """Return comma-separated Item Tax Templates configured on a GST HSN Code."""
+    code = (hsn_code or "").strip()
+    if not code:
+        return ""
+    rows = frappe.get_all(
+        "Item Tax",
+        filters={"parenttype": "GST HSN Code", "parent": code},
+        fields=["item_tax_template", "tax_category"],
+        order_by="idx asc",
+    )
+    parts = []
+    for r in rows:
+        tpl = (r.get("item_tax_template") or "").strip()
+        if not tpl:
+            continue
+        cat = (r.get("tax_category") or "").strip()
+        parts.append(f"{tpl} ({cat})" if cat else tpl)
+    return ", ".join(parts)
+
+
+@frappe.whitelist()
 def get_hsn_for_metadata(category: str | None = None, product_type: str | None = None) -> str:
     """Return configured GST HSN Code for the given Product Type or Category."""
     if not frappe.db.exists("DocType", "Clothing Metadata Settings"):
@@ -283,6 +305,22 @@ def on_item_before_insert(doc, method=None):
 def on_item_validate(doc, method=None):
     """Auto-generate Article Number, Item Code, and item_name from Clothing Metadata Naming Culture."""
     _apply_hsn_from_metadata(doc)
+    if doc.get("gst_hsn_code"):
+        summary = get_hsn_tax_summary(doc.gst_hsn_code)
+        doc.custom_hsn_tax_summary = summary
+        if not summary and not (
+            frappe.flags.in_install
+            or frappe.flags.in_patch
+            or frappe.flags.in_migrate
+            or frappe.flags.in_test
+        ):
+            frappe.throw(
+                _("GST HSN Code {0} has no taxes configured. Please add an Item Tax Template to it before saving.").format(
+                    doc.gst_hsn_code
+                )
+            )
+    elif doc.meta.has_field("custom_hsn_tax_summary"):
+        doc.custom_hsn_tax_summary = ""
     if not doc.get("variant_of") and not (doc.get("custom_article_number") or "").strip():
         doc.custom_article_number = _generate_next_article_number()
     if not (doc.get("item_code") or "").strip() and doc.get("custom_article_number"):

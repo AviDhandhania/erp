@@ -2,6 +2,7 @@ frappe.ui.form.on("Item", {
     refresh(frm) {
         _refresh_clothing_metadata_options(frm);
         _prefill_article_and_item_code(frm);
+        _update_hsn_tax_summary(frm);
         if (
             frappe.user.has_role("System Manager") ||
             frappe.user.has_role("Clothing Business Administrator")
@@ -12,6 +13,9 @@ frappe.ui.form.on("Item", {
                 __("Clothing Metadata")
             );
         }
+    },
+    gst_hsn_code(frm) {
+        _update_hsn_tax_summary(frm);
     },
     brand(frm) {
         _update_auto_item_name(frm);
@@ -48,6 +52,22 @@ function _prefill_article_and_item_code(frm) {
             if (!frm.doc.item_code) {
                 frm.set_value("item_code", nextCode);
             }
+        },
+    });
+}
+
+function _update_hsn_tax_summary(frm) {
+    if (!frm.fields_dict.custom_hsn_tax_summary) return;
+    const hsn = (frm.doc.gst_hsn_code || "").trim();
+    if (!hsn) {
+        frm.set_value("custom_hsn_tax_summary", "");
+        return;
+    }
+    frappe.call({
+        method: "clothing_metadata.taxonomy.get_hsn_tax_summary",
+        args: { hsn_code: hsn },
+        callback(r) {
+            frm.set_value("custom_hsn_tax_summary", r.message || "");
         },
     });
 }

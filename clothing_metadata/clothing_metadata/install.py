@@ -31,6 +31,13 @@ def ensure_item_clothing_metadata_fields():
                     "collapsible": 0,
                     "depends_on": "eval:doc.has_variants",
                 },
+                {
+                    "fieldname": "custom_hsn_tax_summary",
+                    "label": "HSN Taxes",
+                    "fieldtype": "Data",
+                    "insert_after": "gst_hsn_code",
+                    "read_only": 1,
+                },
             ]
         },
         update=True,
