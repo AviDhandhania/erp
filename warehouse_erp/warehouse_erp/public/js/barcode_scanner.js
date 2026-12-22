@@ -298,9 +298,21 @@ function _open_add_carton_dialog(frm) {
                     });
                     frm.script_manager.trigger("item_code", row.doctype, row.name);
                 }
+                if (frm.fields_dict.custom_carton_log) {
+                    frm.add_child("custom_carton_log", {
+                        carton_no: (values.carton_no || "").trim() || "-",
+                        item_code: cr.item_code,
+                        qty: addQty,
+                        added_by: frappe.session.user,
+                        added_on: frappe.datetime.now_datetime(),
+                    });
+                }
                 printItems.push({ item_code: cr.item_code, qty: addQty });
             });
             frm.refresh_field("items");
+            if (frm.fields_dict.custom_carton_log) {
+                frm.refresh_field("custom_carton_log");
+            }
             d.hide();
             frm.save().then(() => {
                 frappe.show_alert({

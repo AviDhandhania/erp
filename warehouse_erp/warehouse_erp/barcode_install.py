@@ -57,6 +57,16 @@ def _create_custom_fields():
                 "insert_after": "custom_barcode_symbology",
             },
         ],
+        "Purchase Receipt": [
+            {
+                "fieldname": "custom_carton_log",
+                "label": "Carton Log",
+                "fieldtype": "Table",
+                "options": "Purchase Receipt Carton Log",
+                "insert_after": "items",
+                "read_only": 1,
+            },
+        ],
         "Purchase Receipt Item": [
             {
                 "fieldname": "custom_barcode",
