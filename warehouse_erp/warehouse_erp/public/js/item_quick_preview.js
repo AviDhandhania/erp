@@ -240,7 +240,13 @@
 			if (!$photoCell.length) return;
 			const code = (docRow && docRow.item_code) || extractItemCodeFromEl($itemCell[0]);
 			if (!code) return;
-			if ($photoCell.attr("data-thumb-code") === code && $photoCell.find(".erp-col-item-photo").length) return;
+			const $st = $photoCell.find(".static-area");
+			const $fa = $photoCell.find(".field-area");
+			const hasBoth =
+				$photoCell.attr("data-thumb-code") === code &&
+				(!$st.length || $st.find(".erp-col-item-photo").length) &&
+				(!$fa.length || $fa.find(".erp-col-item-photo").length);
+			if (hasBoth) return;
 			$photoCell.attr("data-thumb-code", code);
 			fetchItemPreview(code, (data) => {
 				if (!data || !data.image || $photoCell.attr("data-thumb-code") !== code) return;
@@ -249,8 +255,8 @@
 				}
 				const e = frappe.utils.escape_html;
 				const imgTag = `<img src="${e(data.image)}" class="erp-col-item-photo" alt="${e(data.item_name || "")}" style="width:54px;height:54px;object-fit:contain;border-radius:6px;border:1px solid var(--border-color);background:#fff;display:block;margin:2px auto;" />`;
-				$photoCell.find(".static-area").html(imgTag);
-				$photoCell.find(".field-area").html(imgTag);
+				if ($st.length && !$st.find(".erp-col-item-photo").length) $st.html(imgTag);
+				if ($fa.length && !$fa.find(".erp-col-item-photo").length) $fa.html(imgTag);
 			});
 		});
 	}
@@ -297,6 +303,10 @@
 		frappe.ui.form.on(cdt, {
 			item_code(frm) {
 				setTimeout(() => decorateGridItemThumbnails(frm), 120);
+				setTimeout(() => decorateGridItemThumbnails(frm), 500);
+			},
+			custom_item_image(frm) {
+				setTimeout(() => decorateGridItemThumbnails(frm), 50);
 			},
 		});
 	});
