@@ -29,6 +29,7 @@ def ensure_item_clothing_metadata_fields():
                     "fieldtype": "Section Break",
                     "insert_after": "custom_clothing_product_images",
                     "collapsible": 0,
+                    "depends_on": "eval:doc.has_variants",
                 },
             ]
         },
