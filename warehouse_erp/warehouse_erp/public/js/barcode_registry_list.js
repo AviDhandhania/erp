@@ -32,14 +32,37 @@ frappe.listview_settings["Barcode Registry"] = {
 			return __("Print 45x60mm label for {0}", [doc.name]);
 		},
 		action(doc) {
-			const params = new URLSearchParams({
-				item_code: doc.item_code,
-				barcode: doc.name,
-				qty: "1",
-				layout_type: "Inventory Label",
-				auto_print: "1",
-			});
-			window.open(`/api/method/warehouse_erp.barcode_printing.render_labels_html?${params.toString()}`, "_blank");
+			frappe.prompt(
+				[
+					{
+						fieldname: "qty",
+						fieldtype: "Int",
+						label: __("Label Quantity"),
+						default: 1,
+						reqd: 1,
+					},
+					{
+						fieldname: "packed_on",
+						fieldtype: "Date",
+						label: __("Packing Date"),
+						default: frappe.datetime.get_today(),
+						description: __("Only Month and Year will be printed on the label (leave blank to omit)"),
+					},
+				],
+				(v) => {
+					const params = new URLSearchParams({
+						item_code: doc.item_code,
+						barcode: doc.name,
+						qty: String(Math.max(1, cint(v.qty || 1))),
+						layout_type: "Inventory Label",
+						auto_print: "1",
+					});
+					if (v.packed_on) params.set("packed_on", v.packed_on);
+					window.open(`/api/method/warehouse_erp.barcode_printing.render_labels_html?${params.toString()}`, "_blank");
+				},
+				__("Print 45x60 Label"),
+				__("Print")
+			);
 		},
 	},
 };
@@ -54,12 +77,28 @@ function _bm_batch_print(listview, layout_type) {
 		frappe.msgprint(__("Select at least one barcode row first."));
 		return;
 	}
-	const params = new URLSearchParams({
-		items: JSON.stringify(selected),
-		layout_type,
-		auto_print: "1",
-	});
-	window.open(`/api/method/warehouse_erp.barcode_printing.render_labels_html?${params.toString()}`, "_blank");
+	frappe.prompt(
+		[
+			{
+				fieldname: "packed_on",
+				fieldtype: "Date",
+				label: __("Packing Date"),
+				default: frappe.datetime.get_today(),
+				description: __("Only Month and Year will be printed on the label (leave blank to omit)"),
+			},
+		],
+		(v) => {
+			const params = new URLSearchParams({
+				items: JSON.stringify(selected),
+				layout_type,
+				auto_print: "1",
+			});
+			if (v.packed_on) params.set("packed_on", v.packed_on);
+			window.open(`/api/method/warehouse_erp.barcode_printing.render_labels_html?${params.toString()}`, "_blank");
+		},
+		__("Print {0}", [layout_type]),
+		__("Print")
+	);
 }
 
 function _bm_pr_print() {
@@ -67,9 +106,17 @@ function _bm_pr_print() {
 		[
 			{ fieldname: "purchase_receipt", fieldtype: "Link", options: "Purchase Receipt", label: __("Purchase Receipt"), reqd: 1 },
 			{ fieldname: "layout_type", fieldtype: "Select", label: __("Layout"), options: "Inventory Label\nClothing Hang Tag", default: "Inventory Label", reqd: 1 },
+			{
+				fieldname: "packed_on",
+				fieldtype: "Date",
+				label: __("Packing Date"),
+				default: frappe.datetime.get_today(),
+				description: __("Only Month and Year will be printed on the label (leave blank to omit)"),
+			},
 		],
 		(v) => {
 			const params = new URLSearchParams({ purchase_receipt: v.purchase_receipt, layout_type: v.layout_type, auto_print: "1" });
+			if (v.packed_on) params.set("packed_on", v.packed_on);
 			window.open(`/api/method/warehouse_erp.barcode_printing.render_labels_html?${params.toString()}`, "_blank");
 		},
 		__("Print Labels for Purchase Receipt"),

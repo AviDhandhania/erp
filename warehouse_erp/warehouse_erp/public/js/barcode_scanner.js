@@ -18,29 +18,38 @@ BARCODE_TX_DOCTYPES.forEach((dt) => {
 
             if (dt === "Purchase Receipt" && !frm.is_new()) {
                 frm.add_custom_button(__("Print All 45x60 Labels"), () => {
-                    const params = new URLSearchParams({
-                        purchase_receipt: frm.doc.name,
-                        layout_type: "Inventory Label",
-                        auto_print: "1",
-                    });
-                    window.open(`/api/method/warehouse_erp.barcode_printing.render_labels_html?${params.toString()}`, "_blank");
+                    _prompt_packed_on_and_open(
+                        "/api/method/warehouse_erp.barcode_printing.render_labels_html",
+                        {
+                            purchase_receipt: frm.doc.name,
+                            layout_type: "Inventory Label",
+                            auto_print: "1",
+                        },
+                        frm.doc.posting_date
+                    );
                 }, __("Barcode"));
 
                 frm.add_custom_button(__("Print All Hang Tags"), () => {
-                    const params = new URLSearchParams({
-                        purchase_receipt: frm.doc.name,
-                        layout_type: "Clothing Hang Tag",
-                        auto_print: "1",
-                    });
-                    window.open(`/api/method/warehouse_erp.barcode_printing.render_labels_html?${params.toString()}`, "_blank");
+                    _prompt_packed_on_and_open(
+                        "/api/method/warehouse_erp.barcode_printing.render_labels_html",
+                        {
+                            purchase_receipt: frm.doc.name,
+                            layout_type: "Clothing Hang Tag",
+                            auto_print: "1",
+                        },
+                        frm.doc.posting_date
+                    );
                 }, __("Barcode"));
 
                 frm.add_custom_button(__("Download Receipt Labels PDF"), () => {
-                    const params = new URLSearchParams({
-                        purchase_receipt: frm.doc.name,
-                        layout_type: "Inventory Label",
-                    });
-                    window.open(`/api/method/warehouse_erp.barcode_printing.download_labels_pdf?${params.toString()}`, "_blank");
+                    _prompt_packed_on_and_open(
+                        "/api/method/warehouse_erp.barcode_printing.download_labels_pdf",
+                        {
+                            purchase_receipt: frm.doc.name,
+                            layout_type: "Inventory Label",
+                        },
+                        frm.doc.posting_date
+                    );
                 }, __("Barcode"));
             }
         },
@@ -333,14 +342,40 @@ frappe.ui.form.on("Purchase Receipt Carton Log", {
             frappe.msgprint(__("No items to print for this carton row."));
             return;
         }
-        const params = new URLSearchParams({
-            items: JSON.stringify(items),
-            layout_type: "Inventory Label",
-            auto_print: "1",
-        });
-        window.open(`/api/method/warehouse_erp.barcode_printing.render_labels_html?${params.toString()}`, "_blank");
+        _prompt_packed_on_and_open(
+            "/api/method/warehouse_erp.barcode_printing.render_labels_html",
+            {
+                items: JSON.stringify(items),
+                layout_type: "Inventory Label",
+                auto_print: "1",
+            },
+            frm.doc.posting_date
+        );
     },
 });
+
+function _prompt_packed_on_and_open(endpoint, baseParams, defaultDate) {
+    frappe.prompt(
+        [
+            {
+                fieldname: "packed_on",
+                fieldtype: "Date",
+                label: __("Packing Date"),
+                default: defaultDate || frappe.datetime.get_today(),
+                description: __("Only Month and Year will be printed on the label (leave blank to omit)"),
+            },
+        ],
+        (values) => {
+            const params = new URLSearchParams(baseParams);
+            if (values.packed_on) {
+                params.set("packed_on", values.packed_on);
+            }
+            window.open(`${endpoint}?${params.toString()}`, "_blank");
+        },
+        __("Packing Date"),
+        __("Print")
+    );
+}
 
 function _open_add_carton_dialog(frm) {
     const pos = [...new Set((frm.doc.items || []).map((r) => r.purchase_order).filter(Boolean))];

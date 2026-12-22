@@ -55,6 +55,13 @@ function _prompt_and_open_print(item_code, barcode, layout_type, as_pdf) {
                 default: 1,
                 reqd: 1,
             },
+            {
+                fieldname: "packed_on",
+                fieldtype: "Date",
+                label: __("Packing Date"),
+                default: frappe.datetime.get_today(),
+                description: __("Only Month and Year will be printed on the label (leave blank to omit)"),
+            },
         ],
         (values) => {
             const qty = Math.max(1, cint(values.qty || 1));
@@ -68,6 +75,9 @@ function _prompt_and_open_print(item_code, barcode, layout_type, as_pdf) {
                 layout_type: layout_type,
                 auto_print: as_pdf ? "0" : "1",
             });
+            if (values.packed_on) {
+                params.set("packed_on", values.packed_on);
+            }
             window.open(`${endpoint}?${params.toString()}`, "_blank");
         },
         __("Print {0}", [layout_type]),

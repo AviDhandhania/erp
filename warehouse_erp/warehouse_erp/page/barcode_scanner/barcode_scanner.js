@@ -197,13 +197,42 @@ class BarcodeScannerPage {
 						<div>${wh}</div>
 					</div>
 					<div style="display:flex; gap:6px;">
-						<a class="btn btn-default btn-sm" target="_blank" href="/api/method/warehouse_erp.barcode_printing.render_labels_html?item_code=${encodeURIComponent(p.item_code)}&barcode=${encodeURIComponent(p.barcode)}&layout_type=Inventory%20Label&auto_print=1">${__("45x60 Label")}</a>
-						<a class="btn btn-default btn-sm" target="_blank" href="/api/method/warehouse_erp.barcode_printing.render_labels_html?item_code=${encodeURIComponent(p.item_code)}&barcode=${encodeURIComponent(p.barcode)}&layout_type=Clothing%20Hang%20Tag&auto_print=1">${__("Hang Tag")}</a>
+						<button type="button" class="btn btn-default btn-sm bs-print-btn" data-layout="Inventory Label" data-item="${this.escape(p.item_code)}" data-barcode="${this.escape(p.barcode)}">${__("45x60 Label")}</button>
+						<button type="button" class="btn btn-default btn-sm bs-print-btn" data-layout="Clothing Hang Tag" data-item="${this.escape(p.item_code)}" data-barcode="${this.escape(p.barcode)}">${__("Hang Tag")}</button>
 						<button type="button" class="btn btn-primary btn-sm" onclick="frappe.set_route('List', 'Barcode Registry', {barcode: '${this.escape(p.barcode)}'})">${__("Registry")}</button>
 					</div>
 				</div>
 			</div>
 		`);
+		$card.find(".bs-print-btn").on("click", (e) => {
+			const $btn = $(e.currentTarget);
+			const itemCode = $btn.attr("data-item");
+			const bcode = $btn.attr("data-barcode");
+			const layout = $btn.attr("data-layout");
+			frappe.prompt(
+				[
+					{
+						fieldname: "packed_on",
+						fieldtype: "Date",
+						label: __("Packing Date"),
+						default: frappe.datetime.get_today(),
+						description: __("Only Month and Year will be printed on the label (leave blank to omit)"),
+					},
+				],
+				(v) => {
+					const params = new URLSearchParams({
+						item_code: itemCode,
+						barcode: bcode,
+						layout_type: layout,
+						auto_print: "1",
+					});
+					if (v.packed_on) params.set("packed_on", v.packed_on);
+					window.open(`/api/method/warehouse_erp.barcode_printing.render_labels_html?${params.toString()}`, "_blank");
+				},
+				__("Print {0}", [layout]),
+				__("Print")
+			);
+		});
 	}
 
 	render_history() {

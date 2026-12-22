@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 import io
 import json
 import re
@@ -11,7 +12,7 @@ import barcode as python_barcode
 from barcode.writer import SVGWriter
 import frappe
 from frappe import _
-from frappe.utils import cint, escape_html, flt, formatdate, now_datetime
+from frappe.utils import cint, escape_html, flt, getdate, now_datetime
 
 from warehouse_erp.barcode_generator import log_barcode_audit
 from warehouse_erp.barcode_numbering import extract_item_metadata
@@ -115,7 +116,27 @@ def _resolve_template(layout_type: str, template_name: str | None = None, brand:
     }
 
 
-def _get_label_payload(item_code: str | None = None, barcode: str | None = None) -> dict[str, Any]:
+def _format_packed_on_month_year(value: str | None) -> str:
+    """Format a user-supplied packing date strictly as Month Year (e.g. 'Dec 2026')."""
+    raw = str(value or "").strip()
+    if not raw:
+        return ""
+    for fmt in ("%Y-%m-%d", "%Y-%m", "%m/%Y", "%m-%Y", "%d-%m-%Y", "%d/%m/%Y", "%b %Y", "%B %Y"):
+        try:
+            return datetime.strptime(raw, fmt).strftime("%b %Y")
+        except ValueError:
+            continue
+    try:
+        return getdate(raw).strftime("%b %Y")
+    except Exception:
+        return raw
+
+
+def _get_label_payload(
+    item_code: str | None = None,
+    barcode: str | None = None,
+    packed_on: str | None = None,
+) -> dict[str, Any]:
     if barcode and not item_code:
         item_code = frappe.db.get_value("Barcode Registry", barcode, "item_code") or frappe.db.get_value(
             "Item Barcode", {"barcode": barcode}, "parent"
@@ -143,12 +164,11 @@ def _get_label_payload(item_code: str | None = None, barcode: str | None = None)
         frappe.db.get_value(
             "Barcode Registry",
             resolved_barcode,
-            ["packed_on_date", "mrp", "selling_price", "print_count"],
+            ["mrp", "selling_price", "print_count"],
             as_dict=True,
         )
         or {}
     )
-    packed_on = item_doc.get("custom_packed_on_date") or reg.get("packed_on_date") or item_doc.creation
     mrp = flt(meta["mrp"] or reg.get("mrp") or 0)
 
     return {
@@ -160,7 +180,7 @@ def _get_label_payload(item_code: str | None = None, barcode: str | None = None)
         "size": meta["size"] or "-",
         "colour": meta["colour"] or "-",
         "mrp": mrp,
-        "packed_on_date": formatdate(packed_on) if packed_on else "",
+        "packed_on_date": _format_packed_on_month_year(packed_on),
         "barcode": resolved_barcode,
         "barcode_type": symbology,
         "svg": generate_barcode_svg(resolved_barcode, symbology),
@@ -199,6 +219,7 @@ def build_labels_html(
     ref_doctype: str = "",
     ref_name: str = "",
     record_audit: bool = True,
+    packed_on: str | None = None,
 ) -> str:
     """Build exact-dimension HTML document for 45x60mm Inventory Labels or Clothing Hang Tags."""
     settings = frappe.get_single("Barcode Settings")
@@ -231,6 +252,7 @@ def build_labels_html(
         payload = _get_label_payload(
             item_code=entry.get("item_code"),
             barcode=entry.get("barcode"),
+            packed_on=entry.get("packed_on") or packed_on,
         )
         if record_audit:
             _record_print_audit(payload, qty, ref_doctype=ref_doctype, ref_name=ref_name)
@@ -252,7 +274,7 @@ def build_labels_html(
             spec_rows.append(f'<tr><td class="k">MRP:-</td><td class="v">{payload["mrp"]:.2f}</td></tr>')
         if cint(tpl.get("show_quantity")):
             spec_rows.append(f'<tr><td class="k">QTY:-</td><td class="v">{qty_text}</td></tr>')
-        if cint(tpl.get("show_packed_on")) and payload["packed_on_date"]:
+        if payload["packed_on_date"]:
             spec_rows.append(f'<tr><td class="k">PACKED ON:</td><td class="v">{escape_html(payload["packed_on_date"])}</td></tr>')
 
         specs_html = f'<table class="lbl-specs">{"".join(spec_rows)}</table>' if spec_rows else ""
@@ -466,6 +488,7 @@ def render_labels_html(
     layout_type: str = "Inventory Label",
     template_name: str | None = None,
     auto_print: int = 0,
+    packed_on: str | None = None,
 ) -> None:
     """Render printable 45x60mm HTML labels or clothing hang tags."""
     frappe.has_permission("Item", "read", throw=True)
@@ -491,6 +514,7 @@ def render_labels_html(
         ref_doctype=ref_doctype,
         ref_name=ref_name,
         record_audit=True,
+        packed_on=packed_on,
     )
     if cint(auto_print):
         html = html.replace("</body>", "<script>window.onload=function(){window.print();};</script></body>")
@@ -511,6 +535,7 @@ def download_labels_pdf(
     purchase_receipt: str | None = None,
     layout_type: str = "Inventory Label",
     template_name: str | None = None,
+    packed_on: str | None = None,
 ) -> None:
     """Generate and download exact-dimension PDF labels using WeasyPrint."""
     frappe.has_permission("Item", "read", throw=True)
@@ -538,6 +563,7 @@ def download_labels_pdf(
         ref_doctype=ref_doctype,
         ref_name=ref_name,
         record_audit=True,
+        packed_on=packed_on,
     )
     pdf_bytes = weasyprint.HTML(string=html).write_pdf()
     frappe.local.response.filename = f"{layout_type.lower().replace(' ', '_')}_labels.pdf"
