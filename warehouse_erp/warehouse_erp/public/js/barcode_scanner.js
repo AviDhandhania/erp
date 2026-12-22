@@ -186,6 +186,9 @@ frappe.ui.form.on("Purchase Receipt", {
     refresh(frm) {
         _hide_non_warehouse_purchase_fields(frm);
         _sync_pr_ordered_quantities(frm);
+        if (frm.doc.docstatus === 0) {
+            frm.add_custom_button(__("+ Add Carton"), () => _open_add_carton_dialog(frm));
+        }
     },
     items_on_form_rendered(frm) {
         _sync_pr_ordered_quantities(frm);
@@ -220,4 +223,99 @@ function _sync_pr_ordered_quantities(frm) {
             }
         },
     });
+}
+
+function _open_add_carton_dialog(frm) {
+    const d = new frappe.ui.Dialog({
+        title: __("Add Carton & Print Barcodes"),
+        size: "large",
+        fields: [
+            {
+                fieldname: "carton_no",
+                fieldtype: "Data",
+                label: __("Carton Reference (Optional)"),
+                placeholder: __("e.g. Carton 1 of 50"),
+            },
+            {
+                fieldname: "items",
+                fieldtype: "Table",
+                label: __("Items in This Carton"),
+                cannot_add_rows: false,
+                in_place_edit: true,
+                reqd: 1,
+                fields: [
+                    {
+                        fieldname: "item_code",
+                        fieldtype: "Link",
+                        options: "Item",
+                        label: __("Item"),
+                        in_list_view: 1,
+                        reqd: 1,
+                    },
+                    {
+                        fieldname: "qty",
+                        fieldtype: "Int",
+                        label: __("Qty in Carton"),
+                        in_list_view: 1,
+                        reqd: 1,
+                        default: 1,
+                    },
+                ],
+            },
+            {
+                fieldname: "layout_type",
+                fieldtype: "Select",
+                label: __("Barcode Label Layout"),
+                options: "Inventory Label\nClothing Hang Tag",
+                default: "Inventory Label",
+            },
+            {
+                fieldname: "print_labels",
+                fieldtype: "Check",
+                label: __("Print barcodes for this carton"),
+                default: 1,
+            },
+        ],
+        primary_action_label: __("Add Carton & Save"),
+        primary_action(values) {
+            const cartonRows = (values.items || []).filter((r) => r.item_code && cint(r.qty) > 0);
+            if (!cartonRows.length) {
+                frappe.msgprint(__("Please add at least one item with quantity > 0."));
+                return;
+            }
+            const printItems = [];
+            cartonRows.forEach((cr) => {
+                const addQty = cint(cr.qty);
+                let existing = (frm.doc.items || []).find((r) => r.item_code === cr.item_code);
+                if (existing) {
+                    frappe.model.set_value(existing.doctype, existing.name, "qty", flt(existing.qty) + addQty);
+                } else {
+                    const row = frm.add_child("items", {
+                        item_code: cr.item_code,
+                        qty: addQty,
+                        warehouse: frm.doc.set_warehouse || "",
+                    });
+                    frm.script_manager.trigger("item_code", row.doctype, row.name);
+                }
+                printItems.push({ item_code: cr.item_code, qty: addQty });
+            });
+            frm.refresh_field("items");
+            d.hide();
+            frm.save().then(() => {
+                frappe.show_alert({
+                    message: __("Carton added{0}.", [values.carton_no ? ` (${values.carton_no})` : ""]),
+                    indicator: "green",
+                });
+                if (cint(values.print_labels) && printItems.length) {
+                    const params = new URLSearchParams({
+                        items: JSON.stringify(printItems),
+                        layout_type: values.layout_type || "Inventory Label",
+                        auto_print: "1",
+                    });
+                    window.open(`/api/method/warehouse_erp.barcode_printing.render_labels_html?${params.toString()}`, "_blank");
+                }
+            });
+        },
+    });
+    d.show();
 }
