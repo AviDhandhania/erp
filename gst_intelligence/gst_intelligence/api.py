@@ -382,6 +382,18 @@ def recalculate_gst_score(gstin: str, window_months: int = 12) -> dict:
 
 
 @frappe.whitelist()
+def get_hsn_codes_with_taxes() -> list[str]:
+	"""Return GST HSN Code names that have at least one Item Tax row configured."""
+	frappe.has_permission("GST HSN Code", "read", throw=True)
+	return frappe.get_all(
+		"Item Tax",
+		filters={"parenttype": "GST HSN Code"},
+		distinct=True,
+		pluck="parent",
+	)
+
+
+@frappe.whitelist()
 def get_compliance_dashboard_data(
 	party_type: str = "All",
 	state: str | None = None,

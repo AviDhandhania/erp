@@ -18,6 +18,10 @@ doctype_js = {
 	"Customer": "public/js/gst_party.js",
 }
 
+doctype_list_js = {
+	"GST HSN Code": "public/js/gst_hsn_code_list.js",
+}
+
 doc_events = {
 	"Supplier": {
 		"validate": "gst_intelligence.api.on_party_validate",
