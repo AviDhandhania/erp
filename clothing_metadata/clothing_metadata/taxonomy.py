@@ -306,19 +306,7 @@ def on_item_validate(doc, method=None):
     """Auto-generate Article Number, Item Code, and item_name from Clothing Metadata Naming Culture."""
     _apply_hsn_from_metadata(doc)
     if doc.get("gst_hsn_code"):
-        summary = get_hsn_tax_summary(doc.gst_hsn_code)
-        doc.custom_hsn_tax_summary = summary
-        if not summary and not (
-            frappe.flags.in_install
-            or frappe.flags.in_patch
-            or frappe.flags.in_migrate
-            or frappe.flags.in_test
-        ):
-            frappe.throw(
-                _("GST HSN Code {0} has no taxes configured. Please add an Item Tax Template to it before saving.").format(
-                    doc.gst_hsn_code
-                )
-            )
+        doc.custom_hsn_tax_summary = get_hsn_tax_summary(doc.gst_hsn_code)
     elif doc.meta.has_field("custom_hsn_tax_summary"):
         doc.custom_hsn_tax_summary = ""
     if not doc.get("variant_of") and not (doc.get("custom_article_number") or "").strip():
