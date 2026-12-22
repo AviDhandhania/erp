@@ -120,6 +120,26 @@ def _create_custom_fields():
             }
         ],
     }
+    photo_field = {
+        "fieldname": "custom_item_image",
+        "label": "Photo",
+        "fieldtype": "Data",
+        "insert_after": "item_code",
+        "fetch_from": "item_code.image",
+        "read_only": 1,
+        "in_list_view": 1,
+        "columns": 1,
+    }
+    for item_dt in (
+        "Purchase Order Item",
+        "Purchase Receipt Item",
+        "Purchase Invoice Item",
+        "Sales Order Item",
+        "Delivery Note Item",
+        "Sales Invoice Item",
+    ):
+        custom_fields.setdefault(item_dt, []).append(dict(photo_field))
+
     create_custom_fields(custom_fields, update=True)
 
 

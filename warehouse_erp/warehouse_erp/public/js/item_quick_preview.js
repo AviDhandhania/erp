@@ -196,22 +196,34 @@
 	function decorateGridItemThumbnails(frm) {
 		const gridField = frm.fields_dict.items || frm.fields_dict.locations;
 		if (!gridField || !gridField.grid || !gridField.grid.wrapper) return;
-		gridField.grid.wrapper.find('.grid-row:not(.grid-heading-row) [data-fieldname="item_code"]').each(function () {
-			const $cell = $(this);
-			const $static = $cell.find(".static-area");
+		const rowsByName = {};
+		(frm.doc.items || frm.doc.locations || []).forEach((r) => {
+			if (r.name) rowsByName[r.name] = r;
+		});
+
+		gridField.grid.wrapper.find(".grid-row:not(.grid-heading-row)").each(function () {
+			const $row = $(this);
+			const rowName = $row.attr("data-name");
+			const docRow = rowName ? rowsByName[rowName] : null;
+			const $photoCell = $row.find('[data-fieldname="custom_item_image"]');
+			const $itemCell = $row.find('[data-fieldname="item_code"]');
+			const $target = $photoCell.length ? $photoCell : $itemCell;
+			const $static = $target.find(".static-area");
 			if (!$static.length) return;
-			const code = extractItemCodeFromEl(this);
+			const code = (docRow && docRow.item_code) || extractItemCodeFromEl($itemCell[0]);
 			if (!code) return;
-			if ($static.attr("data-thumb-code") === code) return;
+			if ($static.attr("data-thumb-code") === code && $static.find(".erp-inline-item-thumb").length) return;
 			$static.attr("data-thumb-code", code);
 			fetchItemPreview(code, (data) => {
 				if (!data || !data.image || $static.attr("data-thumb-code") !== code) return;
-				$static.find(".erp-inline-item-thumb").remove();
 				const e = frappe.utils.escape_html;
-				$static.css({ display: "flex", "align-items": "center", gap: "6px" });
-				$static.prepend(
-					`<img src="${e(data.image)}" class="erp-inline-item-thumb" alt="" style="width:26px;height:26px;object-fit:contain;border-radius:4px;border:1px solid var(--border-color);background:#fff;flex-shrink:0;" />`
-				);
+				const imgTag = `<img src="${e(data.image)}" class="erp-inline-item-thumb" alt="" style="width:28px;height:28px;object-fit:contain;border-radius:4px;border:1px solid var(--border-color);background:#fff;vertical-align:middle;display:inline-block;" />`;
+				if ($photoCell.length) {
+					$static.html(imgTag);
+				} else {
+					$static.find(".erp-inline-item-thumb").remove();
+					$static.prepend(imgTag.replace("display:inline-block;", "display:inline-block;margin-right:6px;"));
+				}
 			});
 		});
 	}
