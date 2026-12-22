@@ -207,34 +207,18 @@
 			const docRow = rowName ? rowsByName[rowName] : null;
 			const $photoCell = $row.find('[data-fieldname="custom_item_image"]');
 			const $itemCell = $row.find('[data-fieldname="item_code"]');
-			const $target = $photoCell.length && $photoCell.is(":visible") ? $photoCell : $itemCell;
-			if (!$target.length) return;
+			if (!$photoCell.length) return;
 			const code = (docRow && docRow.item_code) || extractItemCodeFromEl($itemCell[0]);
 			if (!code) return;
-			if ($target.attr("data-thumb-code") === code && $target.find(".erp-inline-item-thumb").length) return;
-			$target.attr("data-thumb-code", code);
+			if ($photoCell.attr("data-thumb-code") === code && $photoCell.find(".erp-col-item-photo").length) return;
+			$photoCell.attr("data-thumb-code", code);
 			fetchItemPreview(code, (data) => {
-				if (!data || !data.image || $target.attr("data-thumb-code") !== code) return;
+				if (!data || !data.image || $photoCell.attr("data-thumb-code") !== code) return;
 				const e = frappe.utils.escape_html;
-				const imgTag = `<img src="${e(data.image)}" class="erp-inline-item-thumb" alt="" style="width:24px;height:24px;object-fit:contain;border-radius:4px;border:1px solid var(--border-color);background:#fff;vertical-align:middle;display:inline-block;flex-shrink:0;" />`;
-				if ($photoCell.length && $photoCell.is(":visible")) {
-					const $st = $photoCell.find(".static-area");
-					if ($st.length) $st.html(imgTag);
-					const $fa = $photoCell.find(".field-area");
-					if ($fa.length) $fa.html(`<div style="padding:4px 0;">${imgTag}</div>`);
-				} else {
-					const $st = $itemCell.find(".static-area");
-					if ($st.length) {
-						$st.find(".erp-inline-item-thumb").remove();
-						$st.prepend(imgTag.replace("display:inline-block;", "display:inline-block;margin-right:6px;"));
-					}
-					const $fa = $itemCell.find(".field-area");
-					if ($fa.length) {
-						$fa.find(".erp-inline-item-thumb").remove();
-						$fa.css({ display: "flex", "align-items": "center", gap: "6px" });
-						$fa.prepend(imgTag);
-					}
-				}
+				const imgTag = `<img src="${e(data.image)}" class="erp-col-item-photo" alt="${e(data.item_name || "")}" style="width:56px;height:56px;object-fit:contain;border-radius:6px;border:1px solid var(--border-color);background:#fff;display:block;margin:2px auto;" />`;
+				$photoCell.find(".static-area").html(imgTag);
+				$photoCell.find(".field-area").html(imgTag);
+				$row.css("min-height", "64px");
 			});
 		});
 	}
