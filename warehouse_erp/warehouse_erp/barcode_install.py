@@ -59,12 +59,25 @@ def _create_custom_fields():
         ],
         "Purchase Receipt": [
             {
+                "fieldname": "custom_carton_log_section",
+                "label": "Carton Receiving Log",
+                "fieldtype": "Section Break",
+                "insert_after": "items",
+                "collapsible": 0,
+            },
+            {
+                "fieldname": "custom_carton_actions_html",
+                "label": "Carton Actions",
+                "fieldtype": "HTML",
+                "insert_after": "custom_carton_log_section",
+            },
+            {
                 "fieldname": "custom_carton_log",
                 "label": "Carton Log",
                 "fieldtype": "Table",
                 "options": "Purchase Receipt Carton Log",
-                "insert_after": "items",
-                "read_only": 1,
+                "insert_after": "custom_carton_actions_html",
+                "read_only": 0,
             },
         ],
         "Purchase Receipt Item": [
