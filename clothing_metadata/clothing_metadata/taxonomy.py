@@ -171,6 +171,28 @@ def get_hsn_taxes(hsn_code: str | None = None) -> list[dict]:
     )
 
 
+@frappe.whitelist(methods=["POST"])
+def set_hsn_taxes(hsn_code: str, taxes: str | list[dict]) -> list[dict]:
+    """Update Item Tax rows on a GST HSN Code (affects all items using this HSN)."""
+    frappe.has_permission("GST HSN Code", "write", throw=True)
+    code = (hsn_code or "").strip()
+    if not code or not frappe.db.exists("GST HSN Code", code):
+        frappe.throw(_("Valid GST HSN Code is required."))
+    rows = json.loads(taxes) if isinstance(taxes, str) else (taxes or [])
+    hsn_doc = frappe.get_doc("GST HSN Code", code)
+    hsn_doc.set("taxes", [])
+    for r in rows:
+        tpl = (r.get("item_tax_template") or "").strip()
+        if not tpl:
+            continue
+        entry = {"item_tax_template": tpl}
+        if (r.get("tax_category") or "").strip():
+            entry["tax_category"] = (r.get("tax_category") or "").strip()
+        hsn_doc.append("taxes", entry)
+    hsn_doc.save()
+    return get_hsn_taxes(code)
+
+
 def _sync_item_taxes_to_hsn(doc) -> None:
     code = (doc.get("gst_hsn_code") or "").strip()
     if not code or not frappe.db.exists("GST HSN Code", code):
@@ -333,17 +355,6 @@ def on_item_before_insert(doc, method=None):
 def on_item_validate(doc, method=None):
     """Auto-generate Article Number, Item Code, and item_name from Clothing Metadata Naming Culture."""
     _apply_hsn_from_metadata(doc)
-    if (
-        doc.get("gst_hsn_code")
-        and doc.get("taxes") is not None
-        and not (
-            frappe.flags.in_install
-            or frappe.flags.in_patch
-            or frappe.flags.in_migrate
-            or frappe.flags.in_test
-        )
-    ):
-        _sync_item_taxes_to_hsn(doc)
     if not doc.get("variant_of") and not (doc.get("custom_article_number") or "").strip():
         doc.custom_article_number = _generate_next_article_number()
     if not (doc.get("item_code") or "").strip() and doc.get("custom_article_number"):
