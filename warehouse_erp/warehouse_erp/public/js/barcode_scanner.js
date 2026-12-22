@@ -226,7 +226,6 @@ frappe.ui.form.on("Purchase Receipt", {
             }
         }
         _setup_carton_log_button(frm);
-        _render_po_progress(frm);
     },
     items_on_form_rendered(frm) {
         _sync_pr_ordered_quantities(frm);
@@ -279,71 +278,6 @@ function _sync_pr_ordered_quantities(frm) {
             if (changed) {
                 frm.refresh_field("items");
             }
-        },
-    });
-}
-
-function _render_po_progress(frm) {
-    const itemsField = frm.fields_dict.items;
-    if (!itemsField || !itemsField.$wrapper) return;
-    const $wrap = itemsField.$wrapper;
-    const pos = [...new Set((frm.doc.items || []).map((r) => r.purchase_order).filter(Boolean))];
-    const pis = [...new Set((frm.doc.items || []).map((r) => r.purchase_invoice).filter(Boolean))];
-    if (!pos.length && !pis.length) {
-        $wrap.find(".pr-po-progress").remove();
-        return;
-    }
-    frappe.call({
-        method: "warehouse_erp.barcode_purchasing.get_pr_source_items",
-        args: { purchase_orders: pos, purchase_invoices: pis },
-        callback(r) {
-            const srcRows = r.message || [];
-            if (!srcRows.length) return;
-            const receivedMap = {};
-            (frm.doc.items || []).forEach((row) => {
-                if (row.item_code) {
-                    receivedMap[row.item_code] = (receivedMap[row.item_code] || 0) + flt(row.qty);
-                }
-            });
-            const e = frappe.utils.escape_html;
-            const trs = srcRows
-                .map((s) => {
-                    const ord = flt(s.ordered_qty);
-                    const rec = flt(receivedMap[s.item_code] || 0);
-                    const rem = Math.max(0, ord - rec);
-                    const badge =
-                        rem === 0
-                            ? `<span class="indicator-pill green">${__("Complete")}</span>`
-                            : rec > 0
-                            ? `<span class="indicator-pill orange">${__("Partial")}</span>`
-                            : `<span class="indicator-pill gray">${__("Pending")}</span>`;
-                    return `<tr>
-                        <td><b>${e(s.item_code)}</b></td>
-                        <td class="text-right">${ord}</td>
-                        <td class="text-right">${rec}</td>
-                        <td class="text-right">${rem}</td>
-                        <td>${badge}</td>
-                    </tr>`;
-                })
-                .join("");
-            $wrap.find(".pr-po-progress").remove();
-            $wrap.prepend(`
-                <div class="pr-po-progress" style="margin:6px 0 10px;padding:8px 12px;border:1px solid var(--border-color);border-radius:8px;background:var(--subtle-fg);">
-                    <div style="font-weight:600;font-size:12px;margin-bottom:6px;">${__("Order Receiving Progress (All PO/PI Items)")}</div>
-                    <table class="table table-bordered" style="margin-bottom:0;font-size:12px;background:var(--card-bg);">
-                        <thead>
-                            <tr>
-                                <th>${__("Item")}</th>
-                                <th class="text-right">${__("Ordered")}</th>
-                                <th class="text-right">${__("Received")}</th>
-                                <th class="text-right">${__("Remaining")}</th>
-                                <th>${__("Status")}</th>
-                            </tr>
-                        </thead>
-                        <tbody>${trs}</tbody>
-                    </table>
-                </div>
-            `);
         },
     });
 }
