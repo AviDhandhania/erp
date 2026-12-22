@@ -467,12 +467,15 @@ function _open_add_carton_dialog(frm) {
                     const addQty = cint(cr.qty);
                     const existing = (frm.doc.items || []).find((r) => r.item_code === cr.item_code);
                     if (existing) {
-                        frappe.model.set_value(existing.doctype, existing.name, "qty", flt(existing.qty) + addQty);
+                        const newQty = flt(existing.qty) + addQty;
+                        existing.qty = newQty;
+                        existing.received_qty = newQty;
                     } else {
                         const src = sourceMap[cr.item_code] || {};
                         const row = frm.add_child("items", {
                             item_code: cr.item_code,
                             qty: addQty,
+                            received_qty: addQty,
                             warehouse: src.warehouse || frm.doc.set_warehouse || "",
                             uom: src.uom || "",
                             custom_ordered_qty: src.ordered_qty || 0,
@@ -494,7 +497,13 @@ function _open_add_carton_dialog(frm) {
                     }
                 });
                 // Remove uncounted 0-qty rows before saving so ERPNext does not reject qty=0 rows
+                const zeroRows = (frm.doc.items || []).filter((r) => flt(r.qty) <= 0);
                 frm.doc.items = (frm.doc.items || []).filter((r) => flt(r.qty) > 0);
+                zeroRows.forEach((r) => {
+                    if (r.doctype && r.name) {
+                        frappe.model.remove_from_locals(r.doctype, r.name);
+                    }
+                });
                 frm.doc.items.forEach((r, i) => {
                     r.idx = i + 1;
                 });
