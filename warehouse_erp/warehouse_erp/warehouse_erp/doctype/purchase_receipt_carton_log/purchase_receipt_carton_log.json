@@ -9,7 +9,8 @@
   "item_code",
   "qty",
   "added_by",
-  "added_on"
+  "added_on",
+  "print_barcodes"
  ],
  "fields": [
   {
@@ -47,6 +48,12 @@
    "in_list_view": 1,
    "label": "Added On",
    "read_only": 1
+  },
+  {
+   "fieldname": "print_barcodes",
+   "fieldtype": "Button",
+   "in_list_view": 1,
+   "label": "Print Barcodes"
   }
  ],
  "istable": 1,

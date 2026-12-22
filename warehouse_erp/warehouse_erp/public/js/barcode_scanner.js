@@ -225,7 +225,7 @@ frappe.ui.form.on("Purchase Receipt", {
                 frm.refresh_field("items");
             }
         }
-        _render_carton_log_controls(frm);
+        _setup_carton_log_button(frm);
     },
     items_on_form_rendered(frm) {
         _sync_pr_ordered_quantities(frm);
@@ -282,85 +282,13 @@ function _sync_pr_ordered_quantities(frm) {
     });
 }
 
-function _render_carton_log_controls(frm) {
-    const field = frm.fields_dict.custom_carton_actions_html;
-    if (!field || !field.$wrapper) return;
-    const $w = field.$wrapper;
-    const e = frappe.utils.escape_html;
-
-    const cartonMap = new Map();
-    (frm.doc.custom_carton_log || []).forEach((r) => {
-        const key = (r.carton_no || "").trim() || "-";
-        if (!cartonMap.has(key)) cartonMap.set(key, []);
-        if (r.item_code && cint(r.qty) > 0) {
-            cartonMap.get(key).push({ item_code: r.item_code, qty: cint(r.qty) });
-        }
-    });
-
-    const addBtn =
-        frm.doc.docstatus === 0
-            ? `<button type="button" class="btn btn-sm btn-primary pr-add-carton-btn">${__("+ Add Carton")}</button>`
-            : "";
-
-    let cartonRowsHtml = "";
-    if (cartonMap.size) {
-        const trs = [];
-        cartonMap.forEach((items, cartonNo) => {
-            const totalQty = items.reduce((s, x) => s + x.qty, 0);
-            const summary = items.map((x) => `${e(x.item_code)} (${x.qty})`).join(", ");
-            trs.push(`
-                <tr>
-                    <td><b>${e(cartonNo)}</b></td>
-                    <td>${summary} <span class="text-muted">(${__("Total")}: ${totalQty})</span></td>
-                    <td style="white-space:nowrap;">
-                        <button type="button" class="btn btn-xs btn-default pr-print-carton" data-carton="${e(cartonNo)}" data-layout="Inventory Label">${__("Print Labels")}</button>
-                        <button type="button" class="btn btn-xs btn-default pr-print-carton" data-carton="${e(cartonNo)}" data-layout="Clothing Hang Tag">${__("Print Hang Tags")}</button>
-                    </td>
-                </tr>
-            `);
-        });
-        cartonRowsHtml = `
-            <table class="table table-bordered" style="margin:8px 0 0;font-size:12px;background:var(--card-bg);">
-                <thead>
-                    <tr>
-                        <th style="width:120px;">${__("Carton")}</th>
-                        <th>${__("Items")}</th>
-                        <th style="width:210px;">${__("Print Barcodes")}</th>
-                    </tr>
-                </thead>
-                <tbody>${trs.join("")}</tbody>
-            </table>
-        `;
-    } else {
-        cartonRowsHtml = `<div class="text-muted" style="font-size:12px;margin-top:6px;">${__("No cartons logged yet. Click + Add Carton to start counting carton by carton.")}</div>`;
+function _setup_carton_log_button(frm) {
+    const grid = frm.fields_dict.custom_carton_log && frm.fields_dict.custom_carton_log.grid;
+    if (!grid || frm.doc.docstatus !== 0) return;
+    if (!grid.wrapper.find(".pr-add-carton-btn").length) {
+        const $btn = grid.add_custom_button(__("+ Add Carton"), () => _open_add_carton_dialog(frm));
+        if ($btn) $btn.addClass("pr-add-carton-btn btn-primary");
     }
-
-    $w.html(`
-        <div style="margin-bottom:8px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-                <span style="font-weight:600;font-size:12px;">${__("Carton Actions & Barcode Printing")}</span>
-                ${addBtn}
-            </div>
-            ${cartonRowsHtml}
-        </div>
-    `);
-
-    $w.find(".pr-add-carton-btn").on("click", () => _open_add_carton_dialog(frm));
-    $w.find(".pr-print-carton").on("click", function () {
-        const cartonNo = $(this).data("carton");
-        const layout = $(this).data("layout") || "Inventory Label";
-        const items = cartonMap.get(String(cartonNo)) || [];
-        if (!items.length) {
-            frappe.msgprint(__("No items found in {0}.", [cartonNo]));
-            return;
-        }
-        const params = new URLSearchParams({
-            items: JSON.stringify(items),
-            layout_type: layout,
-            auto_print: "1",
-        });
-        window.open(`/api/method/warehouse_erp.barcode_printing.render_labels_html?${params.toString()}`, "_blank");
-    });
 }
 
 function _recalc_items_from_carton_log(frm) {
@@ -380,7 +308,6 @@ function _recalc_items_from_carton_log(frm) {
         }
     });
     frm.refresh_field("items");
-    _render_carton_log_controls(frm);
 }
 
 frappe.ui.form.on("Purchase Receipt Carton Log", {
@@ -389,6 +316,29 @@ frappe.ui.form.on("Purchase Receipt Carton Log", {
     },
     custom_carton_log_remove(frm) {
         _recalc_items_from_carton_log(frm);
+    },
+    print_barcodes(frm, cdt, cdn) {
+        const row = locals[cdt][cdn];
+        if (!row) return;
+        const cartonNo = (row.carton_no || "").trim();
+        const items =
+            cartonNo && cartonNo !== "-"
+                ? (frm.doc.custom_carton_log || [])
+                      .filter((r) => (r.carton_no || "").trim() === cartonNo && r.item_code && cint(r.qty) > 0)
+                      .map((r) => ({ item_code: r.item_code, qty: cint(r.qty) }))
+                : row.item_code && cint(row.qty) > 0
+                ? [{ item_code: row.item_code, qty: cint(row.qty) }]
+                : [];
+        if (!items.length) {
+            frappe.msgprint(__("No items to print for this carton row."));
+            return;
+        }
+        const params = new URLSearchParams({
+            items: JSON.stringify(items),
+            layout_type: "Inventory Label",
+            auto_print: "1",
+        });
+        window.open(`/api/method/warehouse_erp.barcode_printing.render_labels_html?${params.toString()}`, "_blank");
     },
 });
 
