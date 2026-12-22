@@ -82,6 +82,9 @@ permission_query_conditions = {
 }
 
 doc_events = {
+	"Purchase Order": {
+		"validate": "warehouse_erp.barcode_purchasing.validate_po_no_duplicate_items",
+	},
 	"Item": {
 		"validate": "warehouse_erp.barcode_generator.on_item_validate",
 		"after_insert": "warehouse_erp.barcode_generator.on_item_after_insert",

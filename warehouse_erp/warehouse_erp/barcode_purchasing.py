@@ -222,3 +222,19 @@ def get_pr_source_items(
                 }
             )
     return out
+
+
+def validate_po_no_duplicate_items(doc, method=None) -> None:
+    """Prevent adding the same item_code more than once on a Purchase Order."""
+    seen: dict[str, int] = {}
+    for row in doc.get("items") or []:
+        code = (row.get("item_code") or "").strip()
+        if not code:
+            continue
+        if code in seen:
+            frappe.throw(
+                _("Item {0} is already added in Row #{1}. Please update its quantity instead of adding it twice.").format(
+                    frappe.bold(code), seen[code]
+                )
+            )
+        seen[code] = row.idx or len(seen) + 1

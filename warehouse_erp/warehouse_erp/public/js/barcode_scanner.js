@@ -238,6 +238,26 @@ frappe.ui.form.on("Purchase Order", {
     },
 });
 
+frappe.ui.form.on("Purchase Order Item", {
+    item_code(frm, cdt, cdn) {
+        const row = locals[cdt][cdn];
+        if (!row || !row.item_code) return;
+        const dup = (frm.doc.items || []).find(
+            (r) => r.name !== row.name && r.item_code === row.item_code
+        );
+        if (dup) {
+            const code = row.item_code;
+            frappe.model.set_value(cdt, cdn, "item_code", "");
+            frappe.msgprint(
+                __("Item {0} is already added in Row #{1}. Please update its quantity instead.", [
+                    frappe.utils.escape_html(code),
+                    dup.idx,
+                ])
+            );
+        }
+    },
+});
+
 function _sync_pr_ordered_quantities(frm) {
     const missing = (frm.doc.items || [])
         .filter((r) => r.purchase_order_item && !r.custom_ordered_qty)
