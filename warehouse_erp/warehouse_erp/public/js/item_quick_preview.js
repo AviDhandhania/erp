@@ -77,7 +77,7 @@
 		const $pop = getPopover();
 
 		const imgHtml = d.image
-			? `<img src="${e(d.image)}" alt="${e(d.item_name)}" style="width:100%;height:220px;object-fit:cover;border-radius:8px;border:1px solid var(--border-color);margin-bottom:10px;background:#f8f9fa;display:block;" />`
+			? `<img src="${e(d.image)}" alt="${e(d.item_name)}" style="width:100%;height:240px;object-fit:contain;border-radius:8px;border:1px solid var(--border-color);margin-bottom:10px;background:#fff;display:block;" />`
 			: `<div style="width:100%;height:130px;border-radius:8px;border:1px dashed var(--border-color);display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:12px;margin-bottom:10px;">${__("No Clothing Image")}</div>`;
 
 		const details = [
