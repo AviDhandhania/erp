@@ -250,6 +250,16 @@ function _sync_pr_ordered_quantities(frm) {
 }
 
 function _open_add_carton_dialog(frm) {
+    const existingCartons = new Set(
+        (frm.doc.custom_carton_log || [])
+            .map((r) => (r.carton_no || "").trim())
+            .filter((c) => c && c !== "-")
+    );
+    const nextCartonLabel = `Carton ${existingCartons.size + 1}`;
+    const prItemCodes = [
+        ...new Set((frm.doc.items || []).map((r) => r.item_code).filter(Boolean)),
+    ];
+
     const d = new frappe.ui.Dialog({
         title: __("Add Carton & Print Barcodes"),
         size: "large",
@@ -257,8 +267,9 @@ function _open_add_carton_dialog(frm) {
             {
                 fieldname: "carton_no",
                 fieldtype: "Data",
-                label: __("Carton Reference (Optional)"),
-                placeholder: __("e.g. Carton 1 of 50"),
+                label: __("Carton Reference"),
+                default: nextCartonLabel,
+                read_only: 1,
             },
             {
                 fieldname: "items",
@@ -275,7 +286,13 @@ function _open_add_carton_dialog(frm) {
                         label: __("Item"),
                         in_list_view: 1,
                         reqd: 1,
-                        get_query: () => ({ filters: { has_variants: 0, disabled: 0 } }),
+                        get_query: () => {
+                            const filters = { has_variants: 0, disabled: 0 };
+                            if (prItemCodes.length) {
+                                filters.name = ["in", prItemCodes];
+                            }
+                            return { filters };
+                        },
                     },
                     {
                         fieldname: "qty",
