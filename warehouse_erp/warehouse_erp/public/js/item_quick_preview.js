@@ -192,4 +192,66 @@
 	$(document).on("mouseleave", HOVER_SELECTOR, function () {
 		scheduleHide();
 	});
+
+	function decorateGridItemThumbnails(frm) {
+		const gridField = frm.fields_dict.items || frm.fields_dict.locations;
+		if (!gridField || !gridField.grid || !gridField.grid.wrapper) return;
+		gridField.grid.wrapper.find('.grid-row:not(.grid-heading-row) [data-fieldname="item_code"]').each(function () {
+			const $cell = $(this);
+			const $static = $cell.find(".static-area");
+			if (!$static.length) return;
+			const code = extractItemCodeFromEl(this);
+			if (!code) return;
+			if ($static.attr("data-thumb-code") === code) return;
+			$static.attr("data-thumb-code", code);
+			fetchItemPreview(code, (data) => {
+				if (!data || !data.image || $static.attr("data-thumb-code") !== code) return;
+				$static.find(".erp-inline-item-thumb").remove();
+				const e = frappe.utils.escape_html;
+				$static.css({ display: "flex", "align-items": "center", gap: "6px" });
+				$static.prepend(
+					`<img src="${e(data.image)}" class="erp-inline-item-thumb" alt="" style="width:26px;height:26px;object-fit:contain;border-radius:4px;border:1px solid var(--border-color);background:#fff;flex-shrink:0;" />`
+				);
+			});
+		});
+	}
+
+	[
+		"Purchase Order",
+		"Purchase Receipt",
+		"Purchase Invoice",
+		"Sales Order",
+		"Delivery Note",
+		"Sales Invoice",
+		"Stock Entry",
+		"Pick List",
+		"Stock Reconciliation",
+	].forEach((dt) => {
+		frappe.ui.form.on(dt, {
+			refresh(frm) {
+				setTimeout(() => decorateGridItemThumbnails(frm), 120);
+			},
+			items_on_form_rendered(frm) {
+				setTimeout(() => decorateGridItemThumbnails(frm), 80);
+			},
+		});
+	});
+
+	[
+		"Purchase Order Item",
+		"Purchase Receipt Item",
+		"Purchase Invoice Item",
+		"Sales Order Item",
+		"Delivery Note Item",
+		"Sales Invoice Item",
+		"Stock Entry Detail",
+		"Pick List Item",
+		"Stock Reconciliation Item",
+	].forEach((cdt) => {
+		frappe.ui.form.on(cdt, {
+			item_code(frm) {
+				setTimeout(() => decorateGridItemThumbnails(frm), 120);
+			},
+		});
+	});
 })();
