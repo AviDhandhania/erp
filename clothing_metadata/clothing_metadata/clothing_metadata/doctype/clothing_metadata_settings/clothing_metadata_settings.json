@@ -6,9 +6,12 @@
  "field_order": [
   "info_section",
   "quick_editor_html",
+  "article_number_section",
+  "article_number_prefix",
+  "col_break_article",
+  "next_article_number",
   "naming_section",
   "enable_auto_item_naming",
-  "article_number_prefix",
   "item_code_template",
   "naming_separator",
   "naming_template",
@@ -29,6 +32,29 @@
    "label": "Quick Editor"
   },
   {
+   "fieldname": "article_number_section",
+   "fieldtype": "Section Break",
+   "label": "Article Number Settings"
+  },
+  {
+   "default": "ART-",
+   "description": "Prefix for auto-generated Article Numbers (e.g. ART- gives ART-0001, RMNJ- gives RMNJ-0001).",
+   "fieldname": "article_number_prefix",
+   "fieldtype": "Data",
+   "label": "Article Number Prefix"
+  },
+  {
+   "fieldname": "col_break_article",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "description": "Next sequential number used for auto-generated Article Numbers (e.g. 1 gives ART-0001). Updating this syncs the series counter.",
+   "fieldname": "next_article_number",
+   "fieldtype": "Int",
+   "label": "Next Article Number"
+  },
+  {
    "fieldname": "naming_section",
    "fieldtype": "Section Break",
    "label": "Item Naming Culture"
@@ -38,13 +64,6 @@
    "fieldname": "enable_auto_item_naming",
    "fieldtype": "Check",
    "label": "Auto-Generate Item Name from Clothing Metadata"
-  },
-  {
-   "default": "ART-",
-   "description": "Prefix for auto-generated Article Numbers (e.g. ART- gives ART-0001, RMNJ- gives RMNJ-0001).",
-   "fieldname": "article_number_prefix",
-   "fieldtype": "Data",
-   "label": "Article Number Prefix"
   },
   {
    "default": "{custom_article_number}",

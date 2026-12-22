@@ -280,7 +280,11 @@ def _generate_next_article_number() -> str:
     from frappe.model.naming import make_autoname
 
     prefix = _get_article_prefix()
-    return make_autoname(f"{prefix}.####")
+    generated = make_autoname(f"{prefix}.####")
+    row = frappe.db.sql("SELECT current FROM `tabSeries` WHERE name = %s", (prefix,))
+    if row and frappe.db.exists("DocType", "Clothing Metadata Settings"):
+        frappe.db.set_single_value("Clothing Metadata Settings", "next_article_number", cint(row[0][0]) + 1)
+    return generated
 
 
 def _generate_item_code(doc) -> str:
@@ -330,8 +334,13 @@ def preview_next_article_number() -> str:
     """Return the next sequential Article Number using configured prefix without consuming the counter."""
     prefix = _get_article_prefix()
     row = frappe.db.sql("SELECT current FROM `tabSeries` WHERE name = %s", (prefix,))
-    current = cint(row[0][0]) if row else 0
-    return f"{prefix}{current + 1:04d}"
+    if row:
+        next_num = cint(row[0][0]) + 1
+    else:
+        next_num = cint(
+            frappe.db.get_single_value("Clothing Metadata Settings", "next_article_number") or 1
+        )
+    return f"{prefix}{max(1, next_num):04d}"
 
 
 @frappe.whitelist()
