@@ -21,6 +21,7 @@ frappe.ui.form.on("Item", {
         _update_auto_item_name(frm);
     },
     custom_clothing_product_type(frm) {
+        _refresh_clothing_metadata_options(frm);
         _update_auto_item_name(frm);
     },
     custom_clothing_fit(frm) {
@@ -64,13 +65,14 @@ function _update_auto_item_name(frm) {
 
 function _refresh_clothing_metadata_options(frm) {
     const category = frm.doc.custom_clothing_category || "";
+    const product_type = frm.doc.custom_clothing_product_type || "";
     frappe.call({
         method: "clothing_metadata.taxonomy.get_dynamic_metadata_field_map",
         callback(mapRes) {
             const fieldMap = mapRes.message || {};
             frappe.call({
                 method: "clothing_metadata.taxonomy.get_clothing_metadata_options",
-                args: { category },
+                args: { category, product_type },
                 callback(r) {
                     const opts = r.message || {};
                     for (const [key, fieldname] of Object.entries(fieldMap)) {

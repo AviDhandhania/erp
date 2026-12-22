@@ -65,7 +65,9 @@ def _get_all_field_keys() -> list[str]:
     return keys
 
 
-def _get_options_by_field(category: str | None = None) -> dict[str, list[str]]:
+def _get_options_by_field(
+    category: str | None = None, product_type: str | None = None
+) -> dict[str, list[str]]:
     keys = _get_all_field_keys()
     result: dict[str, list[str]] = {k: [] for k in keys}
     if not frappe.db.exists("DocType", "Clothing Metadata Settings"):
@@ -80,8 +82,14 @@ def _get_options_by_field(category: str | None = None) -> dict[str, list[str]]:
         if not fk or not val:
             continue
         result.setdefault(fk, [])
-        if category and fk != "Category" and row_cat.lower() not in ("all", category.lower()):
-            continue
+        if (category or product_type) and fk != "Category":
+            allowed = {"all"}
+            if category:
+                allowed.add(category.strip().lower())
+            if product_type:
+                allowed.add(product_type.strip().lower())
+            if row_cat.lower() not in allowed:
+                continue
         if val not in result[fk]:
             result[fk].append(val)
     return result
@@ -139,9 +147,14 @@ def sync_item_metadata_select_options() -> None:
 
 
 @frappe.whitelist()
-def get_clothing_metadata_options(category: str | None = None) -> dict[str, list[str]]:
-    """Return enabled Clothing Metadata options for all dynamic fields, optionally filtered by Category."""
-    return _get_options_by_field(category=(category or "").strip() or None)
+def get_clothing_metadata_options(
+    category: str | None = None, product_type: str | None = None
+) -> dict[str, list[str]]:
+    """Return enabled Clothing Metadata options for all dynamic fields, optionally filtered by Category or Product Type."""
+    return _get_options_by_field(
+        category=(category or "").strip() or None,
+        product_type=(product_type or "").strip() or None,
+    )
 
 
 @frappe.whitelist()
