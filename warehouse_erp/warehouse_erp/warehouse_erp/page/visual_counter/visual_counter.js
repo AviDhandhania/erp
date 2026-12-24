@@ -83,7 +83,6 @@ class VisualCounterApp {
 								<button id="vc-recount-btn" class="btn btn-primary btn-sm" disabled>${__("Recount")}</button>
 								<button id="vc-reset-btn" class="btn btn-default btn-sm">${__("Reset")}</button>
 							</div>
-							<button id="vc-save-sample-btn" class="btn btn-default btn-xs" disabled>${__("Save Training Sample (Dataset)")}</button>
 							<div style="font-size:12px; color:var(--text-muted); border-top:1px solid var(--border-color); padding-top:8px;">
 								<div>${__("Review click mode")}:
 									<label style="margin-left:6px; font-weight:500;"><input type="radio" name="vc-mode" value="add" checked> ${__("Add")}</label>
@@ -144,7 +143,6 @@ class VisualCounterApp {
 		this.$root.find("#vc-freeze-btn").on("click", () => this.toggleFreeze());
 		this.$root.find("#vc-recount-btn").on("click", () => this.recountCurrentFrame());
 		this.$root.find("#vc-reset-btn").on("click", () => this.resetCounts());
-		this.$root.find("#vc-save-sample-btn").on("click", () => this.saveTrainingSample());
 		this.$root.find("#vc-plus-btn").on("click", () => { this.manualDelta++; this.updateCountDisplay(); });
 		this.$root.find("#vc-minus-btn").on("click", () => { this.manualDelta--; this.updateCountDisplay(); });
 		this.$root.find("#vc-edit-btn").on("click", () => this.promptManualCount());
@@ -229,7 +227,7 @@ class VisualCounterApp {
 			this.$root.find("#vc-placeholder").hide();
 			this.$canvas.show();
 			this.$root.find("#vc-start-btn").prop("disabled", true);
-			this.$root.find("#vc-stop-btn, #vc-capture-btn, #vc-freeze-btn, #vc-recount-btn, #vc-save-sample-btn, #vc-camera-select").prop("disabled", false);
+			this.$root.find("#vc-stop-btn, #vc-capture-btn, #vc-freeze-btn, #vc-recount-btn, #vc-camera-select").prop("disabled", false);
 			this.$root.find("#vc-freeze-btn").text(__("Freeze Preview"));
 			this.setCamStatus(__("Live"), "green");
 			this.scheduleLoop();
@@ -270,7 +268,7 @@ class VisualCounterApp {
 		this.$canvas.hide();
 		this.$root.find("#vc-placeholder").show();
 		this.$root.find("#vc-start-btn").prop("disabled", false);
-		this.$root.find("#vc-stop-btn, #vc-capture-btn, #vc-freeze-btn, #vc-recount-btn, #vc-save-sample-btn, #vc-camera-select").prop("disabled", true);
+		this.$root.find("#vc-stop-btn, #vc-capture-btn, #vc-freeze-btn, #vc-recount-btn, #vc-camera-select").prop("disabled", true);
 		this.setCamStatus(__("Idle"), "gray");
 	}
 
@@ -375,31 +373,6 @@ class VisualCounterApp {
 				[imgData.data.buffer]
 			);
 		}
-	}
-
-	saveTrainingSample() {
-		const canvasEl = this.$canvas[0];
-		if (!canvasEl.width || !canvasEl.height) return;
-		frappe.prompt(
-			[
-				{ fieldname: "session_name", fieldtype: "Data", label: __("Session Name"), default: "warehouse_tray_1", reqd: 1 },
-				{ fieldname: "notes", fieldtype: "Data", label: __("Notes (e.g. touching buttons, glare)") },
-			],
-			(v) => {
-				const dataUrl = canvasEl.toDataURL("image/png");
-				frappe.call({
-					method: "warehouse_erp.visual_counter.save_training_sample",
-					args: { image_data: dataUrl, session_name: v.session_name, notes: v.notes || "" },
-					callback: (r) => {
-						if (r.message && r.message.saved) {
-							frappe.show_alert({ message: __("Saved sample {0}", [r.message.filename]), indicator: "green" });
-						}
-					},
-				});
-			},
-			__("Save Training Dataset Sample"),
-			__("Save")
-		);
 	}
 
 	applyResult(res) {

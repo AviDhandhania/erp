@@ -601,29 +601,3 @@ def count_frame(
     model = get_counter_model(model_id)
     result = model.count(img, config=parsed_cfg)
     return result.to_dict()
-
-
-@frappe.whitelist()
-def save_training_sample(
-    image_data: str,
-    session_name: str = "default",
-    notes: str = "",
-) -> dict[str, Any]:
-    """Explicitly save a captured frame into the private training dataset (restricted to managers)."""
-    roles = set(frappe.get_roles(frappe.session.user))
-    if frappe.session.user != "Administrator" and not roles.intersection(
-        {"System Manager", "Clothing Warehouse Manager", "Clothing Business Administrator"}
-    ):
-        frappe.throw(_("Insufficient permissions to save training dataset samples."), frappe.PermissionError)
-
-    img = _decode_base64_image(image_data)
-    safe_session = "".join(ch for ch in (session_name or "default") if ch.isalnum() or ch in ("-", "_")) or "default"
-    ds_dir = frappe.get_site_path("private", "visual_counter", "dataset", "raw", safe_session)
-    os.makedirs(ds_dir, exist_ok=True)
-    fname = f"{time.strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}.png"
-    out_path = os.path.join(ds_dir, fname)
-    cv2.imwrite(out_path, img)
-    if notes:
-        with open(os.path.join(ds_dir, f"{fname}.txt"), "w", encoding="utf-8") as fh:
-            fh.write(str(notes)[:500])
-    return {"saved": True, "session": safe_session, "filename": fname}
