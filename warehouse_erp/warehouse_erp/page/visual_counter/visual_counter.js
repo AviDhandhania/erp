@@ -25,8 +25,10 @@ class VisualCounterApp {
 		this.instances = [];
 		this.uncertainRegions = [];
 		this.manualDelta = 0;
+		this.removedCount = 0;
 		this.reviewMode = "add"; // 'add' | 'remove'
 		this.hasWebGPU = typeof navigator !== "undefined" && !!navigator.gpu;
+		this.aiReady = false;
 
 		this.renderLayout();
 		this.bindEvents();
@@ -41,6 +43,7 @@ class VisualCounterApp {
 					<div style="display:flex; align-items:center; gap:10px;">
 						<strong style="font-size:15px;">${__("Visual Counter")}</strong>
 						<span id="vc-cam-status" class="indicator-pill gray">${__("Idle")}</span>
+						<span id="vc-ai-badge" class="indicator-pill orange">${__("Checking AI Model...")}</span>
 					</div>
 					<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
 						<select id="vc-camera-select" class="form-control input-sm" style="width:210px;" disabled>
@@ -51,7 +54,7 @@ class VisualCounterApp {
 					</div>
 				</div>
 
-				<div style="display:grid; grid-template-columns:minmax(0, 1fr) 320px; gap:14px; align-items:start;">
+				<div style="display:grid; grid-template-columns:minmax(0, 1fr) 330px; gap:14px; align-items:start;">
 					<div style="background:#111827; border-radius:8px; overflow:hidden; position:relative; min-height:420px; display:flex; align-items:center; justify-content:center; border:1px solid var(--border-color);">
 						<video id="vc-video" autoplay playsinline muted style="width:100%; max-height:68vh; display:none; object-fit:contain;"></video>
 						<canvas id="vc-overlay" style="width:100%; max-height:68vh; display:none; cursor:crosshair;"></canvas>
@@ -65,6 +68,7 @@ class VisualCounterApp {
 						<div style="background:#fff; border:1px solid var(--border-color); border-radius:8px; padding:16px; text-align:center;">
 							<div style="font-size:11.5px; text-transform:uppercase; letter-spacing:0.6px; color:var(--text-muted);">${__("Total Objects")}</div>
 							<div id="vc-total-count" style="font-size:52px; font-weight:700; line-height:1.1; margin:6px 0; color:var(--text-color);">0</div>
+							<div id="vc-edit-summary" style="font-size:11.5px; color:var(--text-muted); min-height:16px;"></div>
 							<div style="display:flex; justify-content:center; gap:8px; margin-top:8px;">
 								<button id="vc-minus-btn" class="btn btn-default btn-sm">-1</button>
 								<button id="vc-plus-btn" class="btn btn-default btn-sm">+1</button>
@@ -79,10 +83,17 @@ class VisualCounterApp {
 								<button id="vc-recount-btn" class="btn btn-primary btn-sm" disabled>${__("Recount")}</button>
 								<button id="vc-reset-btn" class="btn btn-default btn-sm">${__("Reset")}</button>
 							</div>
+							<button id="vc-save-sample-btn" class="btn btn-default btn-xs" disabled>${__("Save Training Sample (Dataset)")}</button>
 							<div style="font-size:12px; color:var(--text-muted); border-top:1px solid var(--border-color); padding-top:8px;">
 								<div>${__("Review click mode")}:
 									<label style="margin-left:6px; font-weight:500;"><input type="radio" name="vc-mode" value="add" checked> ${__("Add")}</label>
 									<label style="margin-left:8px; font-weight:500;"><input type="radio" name="vc-mode" value="remove"> ${__("Remove")}</label>
+								</div>
+								<div style="margin-top:4px; font-size:11px;">
+									<span style="color:#0284c7;">■ AI</span> &nbsp;
+									<span style="color:#6366f1;">■ OpenCV</span> &nbsp;
+									<span style="color:#d97706;">┄ Uncertain</span> &nbsp;
+									<span style="color:#16a34a;">● Manual</span>
 								</div>
 							</div>
 						</div>
@@ -90,13 +101,22 @@ class VisualCounterApp {
 						<div style="background:#fff; border:1px solid var(--border-color); border-radius:8px; padding:12px; font-size:12.5px; display:flex; flex-direction:column; gap:6px;">
 							<div><strong>${__("Processing")}:</strong> <span id="vc-proc-status">${__("Ready")}</span></div>
 							<div><strong>${__("Inference Speed")}:</strong> <span id="vc-speed">-</span></div>
-							<div><strong>${__("Model")}:</strong> <span id="vc-model-name">${__("Browser Worker")}</span></div>
+							<div><strong>${__("Active Model")}:</strong> <span id="vc-model-name">-</span></div>
+							<div><strong>${__("Avg Confidence")}:</strong> <span id="vc-confidence">-</span></div>
 							<div><strong>${__("Uncertain Regions")}:</strong> <span id="vc-uncertain">0</span></div>
+							<div id="vc-warning-box" style="display:none; font-size:11.5px; color:#b45309; background:#fef3c7; padding:6px 8px; border-radius:4px;"></div>
 							<div style="margin-top:4px; border-top:1px solid var(--border-color); padding-top:8px; display:flex; flex-direction:column; gap:6px;">
 								<label style="margin:0;">${__("Recount Engine")}
 									<select id="vc-engine" class="form-control input-xs" style="margin-top:2px;">
-										<option value="server_watershed">${__("Server OpenCV Watershed (High Accuracy)")}</option>
+										<option value="onnx_instance_seg">${__("AI Instance Segmentation (ONNX)")}</option>
+										<option value="opencv_watershed">${__("OpenCV Watershed (Fallback)")}</option>
 										<option value="browser_worker">${__("Browser Web Worker (Fast Local)")}</option>
+									</select>
+								</label>
+								<label style="margin:0;">${__("Capture Region")}
+									<select id="vc-roi" class="form-control input-xs" style="margin-top:2px;">
+										<option value="full">${__("Full Frame")}</option>
+										<option value="tray80">${__("Center Tray ROI (80%)")}</option>
 									</select>
 								</label>
 								<label style="margin:0;">${__("Live Interval (ms)")}
@@ -124,6 +144,7 @@ class VisualCounterApp {
 		this.$root.find("#vc-freeze-btn").on("click", () => this.toggleFreeze());
 		this.$root.find("#vc-recount-btn").on("click", () => this.recountCurrentFrame());
 		this.$root.find("#vc-reset-btn").on("click", () => this.resetCounts());
+		this.$root.find("#vc-save-sample-btn").on("click", () => this.saveTrainingSample());
 		this.$root.find("#vc-plus-btn").on("click", () => { this.manualDelta++; this.updateCountDisplay(); });
 		this.$root.find("#vc-minus-btn").on("click", () => { this.manualDelta--; this.updateCountDisplay(); });
 		this.$root.find("#vc-edit-btn").on("click", () => this.promptManualCount());
@@ -154,8 +175,17 @@ class VisualCounterApp {
 		frappe.call({
 			method: "warehouse_erp.visual_counter.get_model_info",
 			callback: (r) => {
-				if (r.message && r.message.models && r.message.models.length) {
-					this.$root.find("#vc-model-name").text(r.message.models[0].name);
+				if (!r.message) return;
+				const models = r.message.models || [];
+				const ai = models.find((m) => m.id === "onnx_instance_seg");
+				this.aiReady = !!(ai && ai.ready);
+				const $badge = this.$root.find("#vc-ai-badge");
+				if (this.aiReady) {
+					$badge.text(__("AI Model Ready")).attr("class", "indicator-pill green");
+					this.$root.find("#vc-model-name").text(ai.name);
+				} else {
+					$badge.text(__("OpenCV Fallback (No AI Weights)")).attr("class", "indicator-pill orange");
+					this.$root.find("#vc-model-name").text(__("OpenCV Distance-Watershed (Fallback)"));
 				}
 			},
 		});
@@ -199,7 +229,7 @@ class VisualCounterApp {
 			this.$root.find("#vc-placeholder").hide();
 			this.$canvas.show();
 			this.$root.find("#vc-start-btn").prop("disabled", true);
-			this.$root.find("#vc-stop-btn, #vc-capture-btn, #vc-freeze-btn, #vc-recount-btn, #vc-camera-select").prop("disabled", false);
+			this.$root.find("#vc-stop-btn, #vc-capture-btn, #vc-freeze-btn, #vc-recount-btn, #vc-save-sample-btn, #vc-camera-select").prop("disabled", false);
 			this.$root.find("#vc-freeze-btn").text(__("Freeze Preview"));
 			this.setCamStatus(__("Live"), "green");
 			this.scheduleLoop();
@@ -240,7 +270,7 @@ class VisualCounterApp {
 		this.$canvas.hide();
 		this.$root.find("#vc-placeholder").show();
 		this.$root.find("#vc-start-btn").prop("disabled", false);
-		this.$root.find("#vc-stop-btn, #vc-capture-btn, #vc-freeze-btn, #vc-recount-btn, #vc-camera-select").prop("disabled", true);
+		this.$root.find("#vc-stop-btn, #vc-capture-btn, #vc-freeze-btn, #vc-recount-btn, #vc-save-sample-btn, #vc-camera-select").prop("disabled", true);
 		this.setCamStatus(__("Idle"), "gray");
 	}
 
@@ -267,7 +297,7 @@ class VisualCounterApp {
 
 		if (this.worker) {
 			this.busy = true;
-			this.setProcStatus(__("Detecting..."));
+			this.setProcStatus(__("Live Preview Detecting..."));
 			const imgData = this.ctx.getImageData(0, 0, canvasEl.width, canvasEl.height);
 			this.worker.postMessage(
 				{
@@ -305,6 +335,10 @@ class VisualCounterApp {
 		}
 	}
 
+	getSelectedRoi() {
+		return this.$root.find("#vc-roi").val() === "tray80" ? [0.1, 0.1, 0.8, 0.8] : null;
+	}
+
 	recountCurrentFrame() {
 		const canvasEl = this.$canvas[0];
 		if (!canvasEl.width || !canvasEl.height) return;
@@ -312,18 +346,23 @@ class VisualCounterApp {
 			this.ctx.drawImage(this.$video[0], 0, 0, canvasEl.width, canvasEl.height);
 		}
 		const engine = this.$root.find("#vc-engine").val();
-		if (engine === "server_watershed") {
-			this.setProcStatus(__("Running Watershed..."));
-			const dataUrl = canvasEl.toDataURL("image/jpeg", 0.9);
+		if (engine === "onnx_instance_seg" || engine === "opencv_watershed") {
+			this.setProcStatus(engine === "onnx_instance_seg" ? __("Running AI Segmentation...") : __("Running OpenCV Watershed..."));
+			const dataUrl = canvasEl.toDataURL("image/jpeg", 0.92);
 			frappe.call({
 				method: "warehouse_erp.visual_counter.count_frame",
-				args: { image_data: dataUrl, model_id: "opencv_watershed" },
+				args: {
+					image_data: dataUrl,
+					model_id: engine,
+					config: { roi: this.getSelectedRoi() },
+				},
 				callback: (r) => {
 					if (r.message) this.applyResult(r.message);
 				},
+				error: () => this.setProcStatus(__("Server inference error")),
 			});
 		} else if (this.worker) {
-			this.setProcStatus(__("Recounting..."));
+			this.setProcStatus(__("Recounting in Browser..."));
 			const imgData = this.ctx.getImageData(0, 0, canvasEl.width, canvasEl.height);
 			this.worker.postMessage(
 				{
@@ -338,14 +377,56 @@ class VisualCounterApp {
 		}
 	}
 
+	saveTrainingSample() {
+		const canvasEl = this.$canvas[0];
+		if (!canvasEl.width || !canvasEl.height) return;
+		frappe.prompt(
+			[
+				{ fieldname: "session_name", fieldtype: "Data", label: __("Session Name"), default: "warehouse_tray_1", reqd: 1 },
+				{ fieldname: "notes", fieldtype: "Data", label: __("Notes (e.g. touching buttons, glare)") },
+			],
+			(v) => {
+				const dataUrl = canvasEl.toDataURL("image/png");
+				frappe.call({
+					method: "warehouse_erp.visual_counter.save_training_sample",
+					args: { image_data: dataUrl, session_name: v.session_name, notes: v.notes || "" },
+					callback: (r) => {
+						if (r.message && r.message.saved) {
+							frappe.show_alert({ message: __("Saved sample {0}", [r.message.filename]), indicator: "green" });
+						}
+					},
+				});
+			},
+			__("Save Training Dataset Sample"),
+			__("Save")
+		);
+	}
+
 	applyResult(res) {
 		this.instances = res.instances || [];
 		this.uncertainRegions = res.uncertain_regions || [];
 		this.manualDelta = 0;
+		this.removedCount = 0;
 		this.setProcStatus(__("Ready"));
 		this.$root.find("#vc-speed").text(`${res.inference_ms || 0} ms (${res.backend || "CPU"})`);
-		if (res.model_name) this.$root.find("#vc-model-name").text(res.model_name);
+		if (res.model_name) {
+			const ver = res.model_version ? ` v${res.model_version}` : "";
+			this.$root.find("#vc-model-name").text(`${res.model_name}${ver}`);
+		}
+		if (this.instances.length) {
+			const avgConf = this.instances.reduce((acc, i) => acc + (i.confidence || 0), 0) / this.instances.length;
+			this.$root.find("#vc-confidence").text(`${Math.round(avgConf * 100)}%`);
+		} else {
+			this.$root.find("#vc-confidence").text("-");
+		}
 		this.$root.find("#vc-uncertain").text(this.uncertainRegions.length);
+
+		const $warn = this.$root.find("#vc-warning-box");
+		if (res.warnings && res.warnings.length) {
+			$warn.text(res.warnings.join(" ")).show();
+		} else {
+			$warn.hide();
+		}
 		this.updateCountDisplay();
 		this.drawOverlay();
 	}
@@ -358,9 +439,34 @@ class VisualCounterApp {
 			ctx.drawImage(this.$video[0], 0, 0, canvasEl.width, canvasEl.height);
 		}
 
+		const roi = this.getSelectedRoi();
+		if (roi) {
+			ctx.save();
+			ctx.setLineDash([8, 6]);
+			ctx.strokeStyle = "rgba(255,255,255,0.65)";
+			ctx.lineWidth = 2;
+			ctx.strokeRect(
+				roi[0] * canvasEl.width,
+				roi[1] * canvasEl.height,
+				roi[2] * canvasEl.width,
+				roi[3] * canvasEl.height
+			);
+			ctx.restore();
+		}
+
 		for (const inst of this.instances) {
 			const [x, y, w, h] = inst.bbox || [0, 0, 0, 0];
-			ctx.strokeStyle = inst.manual ? "#22c55e" : "#38bdf8";
+			const stroke = inst.manual ? "#16a34a" : inst.uncertain ? "#d97706" : inst.source === "ai" ? "#0284c7" : "#6366f1";
+			const fill = inst.manual
+				? "rgba(22, 163, 74, 0.22)"
+				: inst.uncertain
+				? "rgba(217, 119, 6, 0.22)"
+				: inst.source === "ai"
+				? "rgba(2, 132, 199, 0.22)"
+				: "rgba(99, 102, 241, 0.16)";
+
+			ctx.strokeStyle = stroke;
+			ctx.fillStyle = fill;
 			ctx.lineWidth = 2;
 			if (inst.contour && inst.contour.length >= 3) {
 				ctx.beginPath();
@@ -369,12 +475,15 @@ class VisualCounterApp {
 					ctx.lineTo(inst.contour[i][0], inst.contour[i][1]);
 				}
 				ctx.closePath();
+				ctx.fill();
 				ctx.stroke();
 			} else {
+				ctx.fillRect(x, y, w, h);
 				ctx.strokeRect(x, y, w, h);
 			}
+
 			const [cx, cy] = inst.centroid || [x + w / 2, y + h / 2];
-			ctx.fillStyle = inst.manual ? "#22c55e" : "#0284c7";
+			ctx.fillStyle = stroke;
 			ctx.beginPath();
 			ctx.arc(cx, cy, 4, 0, Math.PI * 2);
 			ctx.fill();
@@ -405,6 +514,7 @@ class VisualCounterApp {
 			});
 			if (idx >= 0) {
 				this.instances.splice(idx, 1);
+				this.removedCount++;
 				this.updateCountDisplay();
 				this.drawOverlay();
 			}
@@ -415,7 +525,9 @@ class VisualCounterApp {
 				centroid: [Math.round(x), Math.round(y)],
 				area: 400,
 				confidence: 1.0,
+				mask_quality: 1.0,
 				manual: true,
+				source: "manual",
 			});
 			this.updateCountDisplay();
 			this.drawOverlay();
@@ -438,14 +550,23 @@ class VisualCounterApp {
 	updateCountDisplay() {
 		const total = Math.max(0, this.instances.length + this.manualDelta);
 		this.$root.find("#vc-total-count").text(total);
+		const manualAdded = this.instances.filter((i) => i.manual).length;
+		const parts = [];
+		if (manualAdded) parts.push(`+${manualAdded} added`);
+		if (this.removedCount) parts.push(`-${this.removedCount} removed`);
+		if (this.manualDelta) parts.push(`${this.manualDelta > 0 ? "+" : ""}${this.manualDelta} adjusted`);
+		this.$root.find("#vc-edit-summary").text(parts.join(" · "));
 	}
 
 	resetCounts() {
 		this.instances = [];
 		this.uncertainRegions = [];
 		this.manualDelta = 0;
+		this.removedCount = 0;
 		this.$root.find("#vc-uncertain").text("0");
 		this.$root.find("#vc-speed").text("-");
+		this.$root.find("#vc-confidence").text("-");
+		this.$root.find("#vc-warning-box").hide();
 		this.updateCountDisplay();
 		this.drawOverlay();
 	}
