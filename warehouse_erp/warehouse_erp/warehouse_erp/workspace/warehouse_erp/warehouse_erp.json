@@ -47,6 +47,11 @@
    "type": "Page"
   },
   {
+   "label": "Visual Counter",
+   "link_to": "visual-counter",
+   "type": "Page"
+  },
+  {
    "label": "Barcode Registry",
    "link_to": "Barcode Registry",
    "type": "DocType"
