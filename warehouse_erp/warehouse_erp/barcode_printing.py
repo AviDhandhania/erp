@@ -365,7 +365,7 @@ html, body {{
 .label-page, .label-cell {{
     width: {width_mm}mm;
     height: {height_mm}mm;
-    padding: 1.0mm 1.5mm;
+    padding: 2.2mm 1.5mm 0.8mm 1.5mm;
     background: #ffffff;
     overflow: hidden;
     display: flex;
@@ -438,7 +438,7 @@ html, body {{
 }}
 .lbl-svg svg {{
     width: 100%;
-    height: 8.8mm;
+    height: 8.0mm;
     display: block;
 }}
 .lbl-bnum {{
@@ -491,7 +491,7 @@ html, body {{
     .label-cell {{
         width: {width_mm}mm !important;
         height: {max(height_mm - 0.5, 10):.1f}mm !important;
-        padding: 1.0mm 1.5mm !important;
+        padding: 2.2mm 1.5mm 0.8mm 1.5mm !important;
     }}
 }}
 </style>
