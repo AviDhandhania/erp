@@ -418,6 +418,66 @@ def get_delivery_handoff_conditions(user=None):
         return ""
     if not is_warehouse_manager(user):
         return "1=0"
+
+
+_WAREHOUSE_RESTRICTED_ITEM_FIELDS = (
+    "valuation_rate",
+    "standard_rate",
+    "opening_stock",
+    "is_fixed_asset",
+    "asset_category",
+    "asset_naming_series",
+    "over_delivery_receipt_allowance",
+    "over_billing_allowance",
+    "max_discount",
+    "grant_commission",
+    "default_bom",
+)
+_WAREHOUSE_RESTRICTED_ITEM_TABLES = (
+    "item_defaults",
+    "supplier_items",
+    "customer_items",
+    "taxes",
+)
+
+
+def validate_warehouse_item_fields(doc, method=None):
+    """Block Clothing Warehouse Manager from setting financial, pricing, or accounting fields on Item."""
+    user = get_current_user()
+    if is_warehouse_admin(user) or not is_warehouse_manager(user):
+        return
+
+    before = doc.get_doc_before_save() if not doc.is_new() else None
+    for fieldname in _WAREHOUSE_RESTRICTED_ITEM_FIELDS:
+        val = doc.get(fieldname)
+        if before is None:
+            if val not in (None, "", 0, 0.0):
+                frappe.throw(
+                    _("Warehouse Managers are not permitted to set {0} on Item.").format(fieldname),
+                    frappe.PermissionError,
+                )
+        elif val != before.get(fieldname):
+            frappe.throw(
+                _("Warehouse Managers are not permitted to modify {0} on Item.").format(fieldname),
+                frappe.PermissionError,
+            )
+
+    for table_field in _WAREHOUSE_RESTRICTED_ITEM_TABLES:
+        rows = doc.get(table_field) or []
+        if before is None:
+            if rows:
+                frappe.throw(
+                    _("Warehouse Managers are not permitted to set {0} on Item.").format(table_field),
+                    frappe.PermissionError,
+                )
+        else:
+            prev_rows = [r.as_dict() for r in (before.get(table_field) or [])]
+            curr_rows = [r.as_dict() for r in rows]
+            if len(curr_rows) != len(prev_rows):
+                frappe.throw(
+                    _("Warehouse Managers are not permitted to modify {0} on Item.").format(table_field),
+                    frappe.PermissionError,
+                )
     allowed = assigned_warehouses(user)
     if not allowed:
         return "1=0"

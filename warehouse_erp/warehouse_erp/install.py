@@ -587,6 +587,31 @@ def ensure_purchase_receipt_price_privacy():
     for name in non_admin_p1:
         frappe.delete_doc("Custom DocPerm", name, ignore_permissions=True)
 
+    # Allow Warehouse Manager read/write/create on Item (restricted fields enforced in security.py & JS)
+    _sync_standard_docperms("Item")
+    item_p0 = frappe.db.get_value(
+        "Custom DocPerm",
+        {"parent": "Item", "role": "Clothing Warehouse Manager", "permlevel": 0},
+        "name",
+    )
+    if item_p0:
+        frappe.db.set_value("Custom DocPerm", item_p0, {"read": 1, "write": 1, "create": 1, "select": 1})
+    elif frappe.db.exists("Role", "Clothing Warehouse Manager"):
+        frappe.get_doc(
+            {
+                "doctype": "Custom DocPerm",
+                "parent": "Item",
+                "parenttype": "DocType",
+                "parentfield": "permissions",
+                "role": "Clothing Warehouse Manager",
+                "permlevel": 0,
+                "read": 1,
+                "write": 1,
+                "create": 1,
+                "select": 1,
+            }
+        ).insert(ignore_permissions=True)
+
     # Allow Warehouse Manager read/select on Purchase Order (with permlevel 1 prices hidden) for Get Items From -> PO
     _sync_standard_docperms("Purchase Order")
     po_p0 = frappe.db.get_value(

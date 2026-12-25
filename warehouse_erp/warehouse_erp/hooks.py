@@ -39,7 +39,7 @@ app_include_js = [
 ]
 
 doctype_js = {
-	"Item": "public/js/item_barcode.js",
+	"Item": ["public/js/item_barcode.js", "public/js/item_warehouse_restrict.js"],
 	"Pick List": "public/js/pick_list.js",
 	"Delivery Note": ["public/js/delivery_note.js", "public/js/barcode_scanner.js"],
 	"Stock Entry": ["public/js/stock_entry.js", "public/js/barcode_scanner.js"],
@@ -87,7 +87,10 @@ doc_events = {
 		"validate": "warehouse_erp.barcode_purchasing.validate_po_no_duplicate_items",
 	},
 	"Item": {
-		"validate": "warehouse_erp.barcode_generator.on_item_validate",
+		"validate": [
+			"warehouse_erp.security.validate_warehouse_item_fields",
+			"warehouse_erp.barcode_generator.on_item_validate",
+		],
 		"after_insert": "warehouse_erp.barcode_generator.on_item_after_insert",
 		"on_update": "warehouse_erp.barcode_generator.on_item_update",
 		"on_trash": "warehouse_erp.barcode_generator.on_item_trash",
