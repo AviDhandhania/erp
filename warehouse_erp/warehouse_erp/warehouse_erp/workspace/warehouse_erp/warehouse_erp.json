@@ -47,11 +47,6 @@
    "type": "Page"
   },
   {
-   "label": "Visual Counter",
-   "link_to": "visual-counter",
-   "type": "Page"
-  },
-  {
    "label": "Barcode Registry",
    "link_to": "Barcode Registry",
    "type": "DocType"
@@ -153,19 +148,9 @@
    "hidden": 0,
    "is_query_report": 0,
    "label": "Barcodes & Labels",
-   "link_count": 6,
+   "link_count": 5,
    "onboard": 0,
    "type": "Card Break"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Visual Counter",
-   "link_count": 0,
-   "link_to": "visual-counter",
-   "link_type": "Page",
-   "onboard": 0,
-   "type": "Link"
   },
   {
    "hidden": 0,
