@@ -351,7 +351,18 @@ def is_clothing_item_group_api(item_group: str | None = None) -> bool:
 
 
 def on_item_before_insert(doc, method=None):
-    """Auto-generate Article Number and Item Code for new non-variant Clothing Items."""
+    """Auto-generate Article Number and Item Code for new Clothing Items; inherit Article Number on variants."""
+    if doc.get("variant_of"):
+        tmpl_art = (frappe.db.get_value("Item", doc.variant_of, "custom_article_number") or "").strip()
+        if tmpl_art:
+            doc.custom_article_number = tmpl_art
+        return
+    if doc.get("variant_of"):
+        tmpl_art = (frappe.db.get_value("Item", doc.variant_of, "custom_article_number") or "").strip()
+        if tmpl_art:
+            doc.custom_article_number = tmpl_art
+        return
+
     if not is_clothing_item_group(doc.get("item_group")):
         return
     _apply_hsn_from_metadata(doc)
@@ -376,6 +387,12 @@ def on_item_validate(doc, method=None):
         doc.custom_hsn_tax_summary = get_hsn_tax_summary(doc.gst_hsn_code)
     elif doc.meta.has_field("custom_hsn_tax_summary"):
         doc.custom_hsn_tax_summary = ""
+
+    if doc.get("variant_of"):
+        tmpl_art = (frappe.db.get_value("Item", doc.variant_of, "custom_article_number") or "").strip()
+        if tmpl_art:
+            doc.custom_article_number = tmpl_art
+        return
 
     if not is_clothing_item_group(doc.get("item_group")):
         return

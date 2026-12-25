@@ -70,13 +70,9 @@ def _barcode_allocation_lock(timeout_sec: int = 10):
 
 
 def extract_item_metadata(item_doc) -> dict[str, Any]:
-    """Extract Size, Colour, Article Number, MRP, and Selling Price for an Item."""
+    """Extract Size, Colour (from variants), Article Number, MRP, and Selling Price for an Item."""
     size = ""
-    colour = (item_doc.get("custom_clothing_colour") or "").strip()
-    if not colour and item_doc.get("variant_of"):
-        colour = (
-            frappe.db.get_value("Item", item_doc.variant_of, "custom_clothing_colour") or ""
-        ).strip()
+    colour = ""
     for attr in item_doc.get("attributes") or []:
         attr_name = (attr.attribute or "").strip().lower()
         val = (attr.attribute_value or "").strip()
@@ -84,7 +80,7 @@ def extract_item_metadata(item_doc) -> dict[str, Any]:
             continue
         if attr_name == "size" or attr_name.endswith(" size"):
             size = val
-        elif not colour and attr_name in ("colour", "color", "shade"):
+        elif attr_name in ("colour", "color", "shade") or "colour" in attr_name or "color" in attr_name:
             colour = val
 
     article_number = (
