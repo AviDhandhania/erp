@@ -241,9 +241,8 @@ def build_labels_html(
     height_mm = flt(tpl.get("height_mm") or 60)
     margin_mm = flt(tpl.get("margin_mm") or 2.0)
     scale = flt(tpl.get("font_scale") or 1.0)
-    labels_per_row = max(1, min(2, cint(tpl.get("labels_per_row") or 1)))
     h_gap_mm = flt(tpl.get("horizontal_gap_mm") if tpl.get("horizontal_gap_mm") is not None else 2.0)
-    page_width_mm = width_mm if labels_per_row == 1 else (width_mm * 2.0 + h_gap_mm)
+    page_width_mm = width_mm * 2.0 + h_gap_mm
     qty_text = escape_html(settings.default_packed_quantity_text or "1 PCS")
     marketed_by = escape_html(settings.marketed_by_company or "")
     marketed_addr = escape_html(settings.marketed_by_address or "").replace("\n", "<br>")
@@ -300,9 +299,8 @@ def build_labels_html(
         elif tpl.get("custom_footer_text"):
             marketed_html = f'<div class="lbl-footer">{escape_html(tpl["custom_footer_text"])}</div>'
 
-        card_cls = "label-page" if labels_per_row == 1 else "label-cell"
         card = f"""
-        <div class="{card_cls}">
+        <div class="label-cell">
             <div class="label-inner">
                 {brand_html}
                 {specs_html}
@@ -317,15 +315,12 @@ def build_labels_html(
         for _ in range(qty):
             cards_html.append(card)
 
-    if labels_per_row == 2:
-        rows_html = []
-        for idx in range(0, len(cards_html), 2):
-            left = cards_html[idx]
-            right = cards_html[idx + 1] if idx + 1 < len(cards_html) else '<div class="label-cell"></div>'
-            rows_html.append(f'<div class="label-row">{left}{right}</div>')
-        body_html = "".join(rows_html)
-    else:
-        body_html = "".join(cards_html)
+    rows_html = []
+    for idx in range(0, len(cards_html), 2):
+        left = cards_html[idx]
+        right = cards_html[idx + 1] if idx + 1 < len(cards_html) else '<div class="label-cell"></div>'
+        rows_html.append(f'<div class="label-row">{left}{right}</div>')
+    body_html = "".join(rows_html)
 
     return f"""<!DOCTYPE html>
 <html>

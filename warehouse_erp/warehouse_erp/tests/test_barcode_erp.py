@@ -128,10 +128,11 @@ class TestBarcodeERP(unittest.TestCase):
             [{"item_code": item.name, "barcode": bcode, "qty": 2}],
             layout_type="Inventory Label",
         )
-        self.assertIn("size: 45.0mm 60.0mm;", html_lbl)
+        self.assertIn("size: 92.0mm 60.0mm;", html_lbl)
         self.assertIn("ART-9901", html_lbl)
         self.assertIn(bcode, html_lbl)
-        self.assertEqual(html_lbl.count('class="label-page"'), 2)
+        self.assertEqual(html_lbl.count('class="label-row"'), 1)
+        self.assertEqual(html_lbl.count('class="label-cell"'), 2)
 
         pdf_bytes = weasyprint.HTML(string=html_lbl).write_pdf()
         self.assertTrue(pdf_bytes.startswith(b"%PDF"))
