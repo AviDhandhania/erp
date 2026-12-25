@@ -273,7 +273,7 @@ def build_labels_html(
         if cint(tpl.get("show_colour")):
             spec_rows.append(f'<tr><td class="k">COLOUR:</td><td class="v">{escape_html(payload["colour"])}</td></tr>')
         if cint(tpl.get("show_mrp")) and payload["mrp"] > 0:
-            spec_rows.append(f'<tr><td class="k">MRP:-</td><td class="v">{payload["mrp"]:.2f}</td></tr>')
+            spec_rows.append(f'<tr class="mrp-row"><td class="k">MRP:-</td><td class="v">{payload["mrp"]:.2f}</td></tr>')
         if cint(tpl.get("show_quantity")):
             spec_rows.append(f'<tr><td class="k">QTY:-</td><td class="v">{qty_text}</td></tr>')
         if payload["packed_on_date"]:
@@ -391,8 +391,8 @@ html, body {{
 }}
 .lbl-brand {{
     flex-shrink: 0;
-    font-size: {11.5 * scale:.1f}pt;
-    font-weight: 700;
+    font-size: {12.5 * scale:.1f}pt;
+    font-weight: 800;
     text-transform: uppercase;
     text-align: center;
     letter-spacing: 0.4px;
@@ -413,6 +413,9 @@ html, body {{
     line-height: 1.28;
     padding: 0.2mm 0;
     vertical-align: top;
+}}
+.lbl-specs tr.mrp-row td {{
+    font-weight: 700;
 }}
 .lbl-specs td.k {{
     width: 44%;
@@ -446,7 +449,7 @@ html, body {{
 }}
 .lbl-footer {{
     flex-shrink: 0;
-    font-size: {6.2 * scale:.1f}pt;
+    font-size: {7.2 * scale:.1f}pt;
     font-weight: 700;
     line-height: 1.18;
     text-align: left;
