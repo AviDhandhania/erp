@@ -5,7 +5,7 @@
  "module": "Sales ERP",
  "name": "Sales Pricing",
  "standard": 1,
- "title": "Sales Pricing",
+ "title": "Territories",
  "items": [
   {
    "child": 0,
