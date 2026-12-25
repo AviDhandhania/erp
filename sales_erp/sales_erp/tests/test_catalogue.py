@@ -20,15 +20,15 @@ class TestCatalogue(unittest.TestCase):
             pricing.get_product_pricing()
         query.assert_not_called()
 
-    def test_product_pricing_page_is_admin_owned_and_linked(self):
+    def test_product_pricing_page_and_price_list_removed_from_sales_erp(self):
         root = Path(__file__).parents[1]
         page = root / "sales_erp/page/product_pricing/product_pricing.json"
-        self.assertTrue(page.exists())
-        self.assertIn('"role": "Clothing Business Administrator"', page.read_text())
+        self.assertFalse(page.exists())
         workspace = (
             root / "sales_erp/workspace/sales_erp/sales_erp.json"
         ).read_text()
-        self.assertIn('"link_to": "product-pricing"', workspace)
+        self.assertNotIn('"link_to": "product-pricing"', workspace)
+        self.assertNotIn('"link_to": "Price List"', workspace)
 
     def test_template_price_refuses_overlapping_active_prices_before_mutation(self):
         variants = [

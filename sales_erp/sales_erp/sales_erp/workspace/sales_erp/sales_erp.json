@@ -205,26 +205,6 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "Price Lists",
-   "link_count": 0,
-   "link_to": "Price List",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Product Pricing",
-   "link_count": 0,
-   "link_to": "product-pricing",
-   "link_type": "Page",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
    "label": "Clothing Sales Settings",
    "link_count": 0,
    "link_to": "Clothing Sales Settings",
