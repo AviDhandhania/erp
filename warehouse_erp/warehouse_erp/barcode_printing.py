@@ -241,6 +241,9 @@ def build_labels_html(
     height_mm = flt(tpl.get("height_mm") or 60)
     margin_mm = flt(tpl.get("margin_mm") or 2.0)
     scale = flt(tpl.get("font_scale") or 1.0)
+    labels_per_row = max(1, min(2, cint(tpl.get("labels_per_row") or 1)))
+    h_gap_mm = flt(tpl.get("horizontal_gap_mm") if tpl.get("horizontal_gap_mm") is not None else 2.0)
+    page_width_mm = width_mm if labels_per_row == 1 else (width_mm * 2.0 + h_gap_mm)
     qty_text = escape_html(settings.default_packed_quantity_text or "1 PCS")
     marketed_by = escape_html(settings.marketed_by_company or "")
     marketed_addr = escape_html(settings.marketed_by_address or "").replace("\n", "<br>")
@@ -297,8 +300,9 @@ def build_labels_html(
         elif tpl.get("custom_footer_text"):
             marketed_html = f'<div class="lbl-footer">{escape_html(tpl["custom_footer_text"])}</div>'
 
+        card_cls = "label-page" if labels_per_row == 1 else "label-cell"
         card = f"""
-        <div class="label-page">
+        <div class="{card_cls}">
             <div class="label-inner">
                 {brand_html}
                 {specs_html}
@@ -313,6 +317,16 @@ def build_labels_html(
         for _ in range(qty):
             cards_html.append(card)
 
+    if labels_per_row == 2:
+        rows_html = []
+        for idx in range(0, len(cards_html), 2):
+            left = cards_html[idx]
+            right = cards_html[idx + 1] if idx + 1 < len(cards_html) else '<div class="label-cell"></div>'
+            rows_html.append(f'<div class="label-row">{left}{right}</div>')
+        body_html = "".join(rows_html)
+    else:
+        body_html = "".join(cards_html)
+
     return f"""<!DOCTYPE html>
 <html>
 <head>
@@ -320,7 +334,7 @@ def build_labels_html(
 <title>Barcode Labels ({escape_html(layout_type)})</title>
 <style>
 @page {{
-    size: {width_mm}mm {height_mm}mm;
+    size: {page_width_mm}mm {height_mm}mm;
     margin: 0mm;
 }}
 * {{
@@ -336,18 +350,38 @@ html, body {{
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
 }}
-.label-page {{
-    width: {width_mm}mm;
+.label-row {{
+    width: {page_width_mm}mm;
     height: {height_mm}mm;
-    padding: {margin_mm}mm {margin_mm + 0.5}mm;
+    display: flex;
+    flex-direction: row;
+    gap: {h_gap_mm}mm;
     background: #ffffff;
     page-break-after: always;
     break-after: page;
     page-break-inside: avoid;
     break-inside: avoid;
     overflow: hidden;
+}}
+.label-row:last-child {{
+    page-break-after: auto;
+    break-after: auto;
+}}
+.label-page, .label-cell {{
+    width: {width_mm}mm;
+    height: {height_mm}mm;
+    padding: {margin_mm}mm {margin_mm + 0.5}mm;
+    background: #ffffff;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
+    flex-shrink: 0;
+}}
+.label-page {{
+    page-break-after: always;
+    break-after: page;
+    page-break-inside: avoid;
+    break-inside: avoid;
 }}
 .label-page:last-child {{
     page-break-after: auto;
@@ -431,22 +465,22 @@ html, body {{
         gap: 16px;
         justify-content: center;
     }}
-    .label-page {{
+    .label-page, .label-row {{
         border-radius: 2mm;
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
     }}
 }}
 @media print {{
     html, body {{
-        width: {width_mm}mm !important;
+        width: {page_width_mm}mm !important;
         height: auto !important;
         margin: 0 !important;
         padding: 0 !important;
         background: #ffffff !important;
         display: block !important;
     }}
-    .label-page {{
-        width: {width_mm}mm !important;
+    .label-page, .label-row {{
+        width: {page_width_mm}mm !important;
         height: {max(height_mm - 0.5, 10):.1f}mm !important;
         margin: 0 !important;
         border-radius: 0 !important;
@@ -458,10 +492,10 @@ html, body {{
 </style>
 </head>
 <body>
-{''.join(cards_html)}
+{body_html}
 <script>
 (function() {{
-    document.querySelectorAll('.label-page').forEach(function(page) {{
+    document.querySelectorAll('.label-page, .label-cell').forEach(function(page) {{
         var inner = page.querySelector('.label-inner');
         if (!inner) return;
         var maxH = page.clientHeight - parseFloat(getComputedStyle(page).paddingTop) - parseFloat(getComputedStyle(page).paddingBottom);
