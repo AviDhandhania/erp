@@ -67,3 +67,29 @@ $(document).on("page-change", () => {
 			.hide();
 	}, 200);
 });
+
+$(document).ready(() => {
+	if (frappe.search && frappe.search.utils && typeof frappe.search.utils.get_pages === "function") {
+		const origGetPages = frappe.search.utils.get_pages.bind(frappe.search.utils);
+		frappe.search.utils.get_pages = function (keywords) {
+			const results = origGetPages(keywords) || [];
+			const q = (keywords || "").trim().toLowerCase();
+			if (q && "barcode management".includes(q) && frappe.model.can_read("Barcode Registry")) {
+				const already = results.some(
+					(r) => Array.isArray(r.route) && (r.route[0] === "barcode-management" || r.route[1] === "Barcode Registry")
+				);
+				if (!already) {
+					results.unshift({
+						type: "Page",
+						label: __("Open Barcode Management"),
+						value: __("Open Barcode Management"),
+						match: "Barcode Management",
+						index: 999,
+						route: ["List", "Barcode Registry"],
+					});
+				}
+			}
+			return results;
+		};
+	}
+});
