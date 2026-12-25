@@ -391,13 +391,13 @@ html, body {{
 }}
 .lbl-brand {{
     flex-shrink: 0;
-    font-size: {14.0 * scale:.1f}pt;
+    font-size: {13.0 * scale:.1f}pt;
     font-weight: 800;
     text-transform: uppercase;
     text-align: center;
     letter-spacing: 0.4px;
     line-height: 1.1;
-    margin-bottom: 0.8mm;
+    margin-bottom: 0.5mm;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -408,10 +408,10 @@ html, body {{
     border-collapse: collapse;
 }}
 .lbl-specs td {{
-    font-size: {9.0 * scale:.1f}pt;
+    font-size: {8.2 * scale:.1f}pt;
     font-weight: 400;
-    line-height: 1.24;
-    padding: 0.25mm 0;
+    line-height: 1.18;
+    padding: 0.15mm 0;
     vertical-align: top;
 }}
 .lbl-specs tr.mrp-row td {{
@@ -432,28 +432,28 @@ html, body {{
     display: flex;
     flex-direction: column;
     justify-content: center;
-    margin: 0.6mm 0;
+    margin: 0.4mm 0;
     text-align: center;
     padding: 0;
 }}
 .lbl-svg svg {{
     width: 100%;
-    height: 14.5mm;
+    height: 10.5mm;
     display: block;
 }}
 .lbl-bnum {{
     font-family: Arial, Helvetica, sans-serif;
-    font-size: {9.0 * scale:.1f}pt;
+    font-size: {8.5 * scale:.1f}pt;
     font-weight: 700;
     letter-spacing: 0.5px;
-    margin-top: 0.4mm;
+    margin-top: 0.3mm;
     text-align: center;
 }}
 .lbl-footer {{
     flex-shrink: 0;
-    font-size: {6.8 * scale:.1f}pt;
+    font-size: {6.0 * scale:.1f}pt;
     font-weight: 700;
-    line-height: 1.16;
+    line-height: 1.12;
     text-align: left;
 }}
 @media screen {{
