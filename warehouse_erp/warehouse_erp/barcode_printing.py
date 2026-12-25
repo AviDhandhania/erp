@@ -290,7 +290,7 @@ def build_labels_html(
         if cint(tpl.get("show_marketed_by")) and (marketed_by or marketed_addr or marketed_contact):
             marketed_html = f"""
             <div class="lbl-footer">
-                <div class="mkt-label">Marketed By</div>
+                <div class="mkt-label">Manufactured and Marketed By</div>
                 {f'<div>{marketed_by}</div>' if marketed_by else ''}
                 {f'<div>{marketed_addr}</div>' if marketed_addr else ''}
                 {f'<div>{marketed_contact}</div>' if marketed_contact else ''}
@@ -365,7 +365,7 @@ html, body {{
 .label-page, .label-cell {{
     width: {width_mm}mm;
     height: {height_mm}mm;
-    padding: {margin_mm}mm {margin_mm + 0.5}mm;
+    padding: {min(margin_mm, 1.0):.1f}mm {min(margin_mm, 1.2):.1f}mm;
     background: #ffffff;
     overflow: hidden;
     display: flex;
@@ -391,13 +391,13 @@ html, body {{
 }}
 .lbl-brand {{
     flex-shrink: 0;
-    font-size: {12.5 * scale:.1f}pt;
+    font-size: {14.5 * scale:.1f}pt;
     font-weight: 800;
     text-transform: uppercase;
     text-align: center;
     letter-spacing: 0.4px;
-    line-height: 1.15;
-    margin-bottom: 1.2mm;
+    line-height: 1.12;
+    margin-bottom: 1.0mm;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -408,10 +408,10 @@ html, body {{
     border-collapse: collapse;
 }}
 .lbl-specs td {{
-    font-size: {7.8 * scale:.1f}pt;
+    font-size: {9.2 * scale:.1f}pt;
     font-weight: 400;
-    line-height: 1.28;
-    padding: 0.2mm 0;
+    line-height: 1.32;
+    padding: 0.35mm 0;
     vertical-align: top;
 }}
 .lbl-specs tr.mrp-row td {{
@@ -429,29 +429,29 @@ html, body {{
 }}
 .lbl-barcode-wrap {{
     flex-shrink: 0;
-    margin-top: 1.2mm;
-    margin-bottom: 1mm;
+    margin-top: 1.0mm;
+    margin-bottom: 1.0mm;
     text-align: center;
-    padding: 0 2mm;
+    padding: 0 0.5mm;
 }}
 .lbl-svg svg {{
     width: 100%;
-    height: 10mm;
+    height: 13.5mm;
     display: block;
 }}
 .lbl-bnum {{
     font-family: Arial, Helvetica, sans-serif;
-    font-size: {7.4 * scale:.1f}pt;
+    font-size: {9.0 * scale:.1f}pt;
     font-weight: 700;
     letter-spacing: 0.5px;
-    margin-top: 0.4mm;
+    margin-top: 0.5mm;
     text-align: center;
 }}
 .lbl-footer {{
     flex-shrink: 0;
-    font-size: {7.2 * scale:.1f}pt;
+    font-size: {7.8 * scale:.1f}pt;
     font-weight: 700;
-    line-height: 1.18;
+    line-height: 1.22;
     text-align: left;
 }}
 @media screen {{
