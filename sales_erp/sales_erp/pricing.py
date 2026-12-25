@@ -344,3 +344,127 @@ def set_template_price(template, price_list, rate):
         "rate": flt(rate),
         "changed": changed,
     }
+
+
+def _default_selling_price_list() -> str | None:
+    pl = frappe.db.get_single_value("Selling Settings", "selling_price_list") or "Standard Selling"
+    return pl if frappe.db.exists("Price List", {"name": pl, "selling": 1}) else None
+
+
+def _upsert_item_price(item_code: str, uom: str, price_list: str, rate: float) -> None:
+    existing = frappe.db.get_value(
+        "Item Price",
+        {"item_code": item_code, "price_list": price_list, "customer": ["is", "not set"]},
+        "name",
+    )
+    if existing:
+        frappe.db.set_value("Item Price", existing, "price_list_rate", flt(rate), update_modified=True)
+    else:
+        frappe.get_doc(
+            {
+                "doctype": "Item Price",
+                "item_code": item_code,
+                "uom": uom or "Nos",
+                "price_list": price_list,
+                "price_list_rate": flt(rate),
+                "valid_from": nowdate(),
+            }
+        ).insert(ignore_permissions=True)
+
+
+def sync_template_price_to_variants(doc, method=None):
+    """When a template Item's standard_rate is updated, propagate it to all its variants and Item Price."""
+    if not doc.get("has_variants") or frappe.flags.get("skip_template_price_sync"):
+        return
+    rate = flt(doc.get("standard_rate"))
+    if rate <= 0:
+        return
+    before = doc.get_doc_before_save()
+    if before and flt(before.get("standard_rate")) == rate and not getattr(doc.flags, "force_price_sync", False):
+        return
+
+    price_list = _default_selling_price_list()
+    variants = frappe.get_all(
+        "Item",
+        filters={"variant_of": doc.name},
+        fields=["name", "stock_uom"],
+    )
+    for var in variants:
+        frappe.db.set_value("Item", var.name, "standard_rate", rate, update_modified=False)
+        if price_list:
+            _upsert_item_price(var.name, var.stock_uom, price_list, rate)
+
+    if price_list:
+        _upsert_item_price(doc.name, doc.stock_uom, price_list, rate)
+
+
+def inherit_template_price_on_variant(doc, method=None):
+    """When a new variant is created from a template, inherit its standard_rate and Item Price."""
+    if not doc.get("variant_of"):
+        return
+    tmpl_rate = flt(frappe.db.get_value("Item", doc.variant_of, "standard_rate"))
+    if tmpl_rate <= 0:
+        return
+    if flt(doc.get("standard_rate")) <= 0:
+        frappe.db.set_value("Item", doc.name, "standard_rate", tmpl_rate, update_modified=False)
+    price_list = _default_selling_price_list()
+    if price_list:
+        _upsert_item_price(doc.name, doc.stock_uom, price_list, tmpl_rate)
+
+
+@frappe.whitelist(methods=["POST"])
+def set_item_list_template_price(
+    items: str | list[str],
+    rate: float | str,
+    price_list: str | None = None,
+) -> dict:
+    """Directly set selling price on selected template/item(s) and all their variants from Item List."""
+    roles = set(frappe.get_roles(frappe.session.user))
+    if frappe.session.user != "Administrator" and not roles.intersection(
+        {"System Manager", ROLE_BUSINESS_ADMIN}
+    ):
+        frappe.throw(frappe._("Insufficient permissions to update Item prices."), frappe.PermissionError)
+
+    parsed_items = frappe.parse_json(items) if isinstance(items, str) else list(items or [])
+    if not parsed_items:
+        frappe.throw(frappe._("Select at least one Item or Template."))
+
+    rate_val = flt(rate)
+    if rate_val <= 0 or rate_val > 10_000_000:
+        frappe.throw(frappe._("Enter a valid positive price."))
+
+    target_pl = (price_list or "").strip() or _default_selling_price_list()
+    updated_items = []
+    updated_variants = 0
+
+    frappe.flags.skip_template_price_sync = True
+    try:
+        for item_code in parsed_items:
+            if not frappe.db.exists("Item", item_code):
+                continue
+            uom, has_variants = frappe.db.get_value("Item", item_code, ["stock_uom", "has_variants"])
+            frappe.db.set_value("Item", item_code, "standard_rate", rate_val, update_modified=True)
+            if target_pl:
+                _upsert_item_price(item_code, uom, target_pl, rate_val)
+            updated_items.append(item_code)
+
+            if cint(has_variants):
+                variants = frappe.get_all(
+                    "Item",
+                    filters={"variant_of": item_code},
+                    fields=["name", "stock_uom"],
+                )
+                for var in variants:
+                    frappe.db.set_value("Item", var.name, "standard_rate", rate_val, update_modified=False)
+                    if target_pl:
+                        _upsert_item_price(var.name, var.stock_uom, target_pl, rate_val)
+                    updated_variants += 1
+    finally:
+        frappe.flags.skip_template_price_sync = False
+
+    return {
+        "updated_items": updated_items,
+        "updated_variants": updated_variants,
+        "rate": rate_val,
+        "price_list": target_pl,
+    }

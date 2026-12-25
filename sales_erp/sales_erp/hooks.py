@@ -12,9 +12,14 @@ app_home = "/desk/sales-home"
 required_apps = ["erpnext", "insights", "india_compliance"]
 
 doctype_js = {
+	"Item": "public/js/item_template_pricing.js",
 	"Retailer Application": "public/js/retailer_application.js",
 	"Customer": "public/js/customer.js",
 	"Sales Order": "public/js/sales_order.js",
+}
+
+doctype_list_js = {
+	"Item": "public/js/item_list_pricing.js",
 }
 
 add_to_apps_screen = [
@@ -64,7 +69,11 @@ doc_events = {
 		"onload": "sales_erp.security.strip_retailer_application_fields_for_asm",
 	},
 	"Item": {
-		"on_update": "sales_erp.gallery.cleanup_removed_gallery_files",
+		"after_insert": "sales_erp.pricing.inherit_template_price_on_variant",
+		"on_update": [
+			"sales_erp.gallery.cleanup_removed_gallery_files",
+			"sales_erp.pricing.sync_template_price_to_variants",
+		],
 	},
 	"Delivery Note": {
 		"on_submit": "sales_erp.delivery_follow_up.on_delivery_note_submitted",
