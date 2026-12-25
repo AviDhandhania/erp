@@ -1,5 +1,6 @@
 """Installation and migration hooks for Clothing Metadata."""
 
+import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 
@@ -8,6 +9,7 @@ def after_install():
 
 
 def after_migrate():
+    ensure_clothing_item_groups()
     ensure_item_clothing_metadata_fields()
     from clothing_metadata.taxonomy import (
         seed_default_clothing_metadata,
@@ -16,6 +18,35 @@ def after_migrate():
 
     seed_default_clothing_metadata()
     sync_item_metadata_select_options()
+
+
+def ensure_clothing_item_groups():
+    """Ensure the hierarchical Apparel Item Group tree exists under All Item Groups."""
+    root_name = frappe.db.get_value("Item Group", {"is_group": 1, "parent_item_group": ["in", ["", None]]}, "name") or "All Item Groups"
+    if not frappe.db.exists("Item Group", root_name):
+        return
+
+    tree = [
+        ("Apparel", root_name, 1),
+        ("Topwear", "Apparel", 1),
+        ("Shirts", "Topwear", 0),
+        ("T-Shirts", "Topwear", 0),
+        ("Bottomwear", "Apparel", 1),
+        ("Denim", "Bottomwear", 0),
+        ("Trousers", "Bottomwear", 0),
+        ("Outerwear", "Apparel", 1),
+        ("Jackets", "Outerwear", 0),
+    ]
+    for group_name, parent, is_group in tree:
+        if not frappe.db.exists("Item Group", group_name):
+            frappe.get_doc(
+                {
+                    "doctype": "Item Group",
+                    "item_group_name": group_name,
+                    "parent_item_group": parent,
+                    "is_group": is_group,
+                }
+            ).insert(ignore_permissions=True)
 
 
 def ensure_item_clothing_metadata_fields():

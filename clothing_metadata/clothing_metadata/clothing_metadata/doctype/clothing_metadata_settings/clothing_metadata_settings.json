@@ -5,6 +5,7 @@
  "engine": "InnoDB",
  "field_order": [
   "info_section",
+  "clothing_root_item_group",
   "quick_editor_html",
   "article_number_section",
   "article_number_prefix",
@@ -25,6 +26,14 @@
    "fieldname": "info_section",
    "fieldtype": "Section Break",
    "label": "Clothing Metadata Taxonomy"
+  },
+  {
+   "default": "Apparel",
+   "description": "Items in this Item Group or any of its subgroups automatically get Article Numbers, Clothing Metadata, Auto Naming, and Clothing Product Pictures.",
+   "fieldname": "clothing_root_item_group",
+   "fieldtype": "Link",
+   "label": "Clothing Root Item Group",
+   "options": "Item Group"
   },
   {
    "fieldname": "quick_editor_html",

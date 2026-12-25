@@ -320,8 +320,40 @@ def _advance_article_series_if_needed(article_no: str) -> None:
             frappe.db.set_single_value("Clothing Metadata Settings", "next_article_number", num + 1)
 
 
+def get_clothing_root_item_group() -> str:
+    if frappe.db.exists("DocType", "Clothing Metadata Settings"):
+        val = (frappe.db.get_single_value("Clothing Metadata Settings", "clothing_root_item_group") or "").strip()
+        if val:
+            return val
+    return "Apparel"
+
+
+def is_clothing_item_group(item_group: str | None) -> bool:
+    """Return True if item_group is the configured Clothing root group or any descendant subgroup."""
+    grp = (item_group or "").strip()
+    if not grp:
+        return False
+    root = get_clothing_root_item_group()
+    if grp == root:
+        return True
+    root_bounds = frappe.db.get_value("Item Group", root, ["lft", "rgt"], as_dict=True)
+    grp_bounds = frappe.db.get_value("Item Group", grp, ["lft", "rgt"], as_dict=True)
+    if not root_bounds or not grp_bounds:
+        return False
+    return root_bounds.lft <= grp_bounds.lft and grp_bounds.rgt <= root_bounds.rgt
+
+
+@frappe.whitelist()
+def is_clothing_item_group_api(item_group: str | None = None) -> bool:
+    """Whitelisted check for Item form JS to toggle clothing metadata, article number, and pictures."""
+    frappe.has_permission("Item", "read", throw=True)
+    return is_clothing_item_group(item_group)
+
+
 def on_item_before_insert(doc, method=None):
-    """Auto-generate Article Number and Item Code for new non-variant Items if left blank."""
+    """Auto-generate Article Number and Item Code for new non-variant Clothing Items."""
+    if not is_clothing_item_group(doc.get("item_group")):
+        return
     _apply_hsn_from_metadata(doc)
     if not doc.get("variant_of"):
         existing_art = (doc.get("custom_article_number") or "").strip()
@@ -339,12 +371,18 @@ def on_item_before_insert(doc, method=None):
 
 
 def on_item_validate(doc, method=None):
-    """Auto-generate Article Number, Item Code, and item_name from Clothing Metadata Naming Culture."""
-    _apply_hsn_from_metadata(doc)
+    """Auto-generate Article Number, Item Code, and item_name for Clothing Items."""
     if doc.get("gst_hsn_code"):
         doc.custom_hsn_tax_summary = get_hsn_tax_summary(doc.gst_hsn_code)
     elif doc.meta.has_field("custom_hsn_tax_summary"):
         doc.custom_hsn_tax_summary = ""
+
+    if not is_clothing_item_group(doc.get("item_group")):
+        return
+
+    _apply_hsn_from_metadata(doc)
+    if doc.get("gst_hsn_code"):
+        doc.custom_hsn_tax_summary = get_hsn_tax_summary(doc.gst_hsn_code)
     if not doc.get("variant_of") and not (doc.get("custom_article_number") or "").strip():
         doc.custom_article_number = _generate_next_article_number()
     if not (doc.get("item_code") or "").strip() and doc.get("custom_article_number"):

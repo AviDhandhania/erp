@@ -1,7 +1,6 @@
 frappe.ui.form.on("Item", {
     refresh(frm) {
-        _refresh_clothing_metadata_options(frm);
-        _prefill_article_and_item_code(frm);
+        _sync_clothing_group_visibility(frm);
         _update_hsn_tax_summary(frm);
         if (
             frappe.user.has_role("System Manager") ||
@@ -13,6 +12,9 @@ frappe.ui.form.on("Item", {
                 __("Clothing Metadata")
             );
         }
+    },
+    item_group(frm) {
+        _sync_clothing_group_visibility(frm);
     },
     gst_hsn_code(frm) {
         _update_hsn_tax_summary(frm);
@@ -38,14 +40,53 @@ frappe.ui.form.on("Item", {
     },
 });
 
+function _sync_clothing_group_visibility(frm) {
+    const grp = (frm.doc.item_group || "").trim();
+    const clothingFields = [
+        "custom_clothing_metadata_section",
+        "custom_article_number",
+        "custom_clothing_category",
+        "custom_clothing_product_type",
+        "custom_clothing_fit",
+        "custom_clothing_pattern",
+        "custom_clothing_product_images",
+        "custom_clothing_product_images_section",
+    ];
+    if (!grp) {
+        clothingFields.forEach((f) => frm.fields_dict[f] && frm.toggle_display(f, false));
+        frm.__is_clothing_group = false;
+        return;
+    }
+    frappe.call({
+        method: "clothing_metadata.taxonomy.is_clothing_item_group_api",
+        args: { item_group: grp },
+        callback(r) {
+            const isClothing = !!r.message;
+            frm.__is_clothing_group = isClothing;
+            clothingFields.forEach((f) => frm.fields_dict[f] && frm.toggle_display(f, isClothing));
+            if (isClothing) {
+                _refresh_clothing_metadata_options(frm);
+                _prefill_article_and_item_code(frm);
+            } else if (frm.is_new() && frm.__prefilled_article && frm.doc.custom_article_number === frm.__prefilled_article) {
+                if (frm.doc.item_code === frm.__prefilled_article) {
+                    frm.set_value("item_code", "");
+                }
+                frm.set_value("custom_article_number", "");
+                frm.__prefilled_article = null;
+            }
+        },
+    });
+}
+
 function _prefill_article_and_item_code(frm) {
-    if (!frm.is_new() || frm.doc.variant_of) return;
+    if (!frm.is_new() || frm.doc.variant_of || !frm.__is_clothing_group) return;
     if (frm.doc.custom_article_number && frm.doc.item_code) return;
     frappe.call({
         method: "clothing_metadata.taxonomy.preview_next_article_number",
         callback(r) {
             const nextCode = r.message;
-            if (!nextCode) return;
+            if (!nextCode || !frm.__is_clothing_group) return;
+            frm.__prefilled_article = nextCode;
             if (!frm.doc.custom_article_number) {
                 frm.set_value("custom_article_number", nextCode);
             }
@@ -89,7 +130,7 @@ function _update_auto_hsn(frm) {
 }
 
 function _update_auto_item_name(frm) {
-    if (frm.doc.variant_of) return;
+    if (frm.doc.variant_of || !frm.__is_clothing_group) return;
     frappe.call({
         method: "clothing_metadata.taxonomy.preview_item_name",
         args: { doc: frm.doc },
