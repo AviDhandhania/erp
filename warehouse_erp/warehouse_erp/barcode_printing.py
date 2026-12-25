@@ -392,7 +392,7 @@ html, body {{
 .lbl-brand {{
     flex-shrink: 0;
     font-size: {11.5 * scale:.1f}pt;
-    font-weight: 400;
+    font-weight: 700;
     text-transform: uppercase;
     text-align: center;
     letter-spacing: 0.4px;
@@ -439,15 +439,15 @@ html, body {{
 .lbl-bnum {{
     font-family: Arial, Helvetica, sans-serif;
     font-size: {7.4 * scale:.1f}pt;
-    font-weight: 400;
+    font-weight: 700;
     letter-spacing: 0.5px;
     margin-top: 0.4mm;
     text-align: center;
 }}
 .lbl-footer {{
     flex-shrink: 0;
-    font-size: {5.3 * scale:.1f}pt;
-    font-weight: 400;
+    font-size: {6.2 * scale:.1f}pt;
+    font-weight: 700;
     line-height: 1.18;
     text-align: left;
 }}
