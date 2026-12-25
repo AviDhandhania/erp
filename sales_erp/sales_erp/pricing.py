@@ -394,9 +394,6 @@ def sync_template_price_to_variants(doc, method=None):
         if price_list:
             _upsert_item_price(var.name, var.stock_uom, price_list, rate)
 
-    if price_list:
-        _upsert_item_price(doc.name, doc.stock_uom, price_list, rate)
-
 
 def inherit_template_price_on_variant(doc, method=None):
     """When a new variant is created from a template, inherit its standard_rate and Item Price."""
@@ -444,7 +441,7 @@ def set_item_list_template_price(
                 continue
             uom, has_variants = frappe.db.get_value("Item", item_code, ["stock_uom", "has_variants"])
             frappe.db.set_value("Item", item_code, "standard_rate", rate_val, update_modified=True)
-            if target_pl:
+            if not cint(has_variants) and target_pl:
                 _upsert_item_price(item_code, uom, target_pl, rate_val)
             updated_items.append(item_code)
 
