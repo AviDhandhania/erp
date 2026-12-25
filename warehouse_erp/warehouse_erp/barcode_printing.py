@@ -365,7 +365,7 @@ html, body {{
 .label-page, .label-cell {{
     width: {width_mm}mm;
     height: {height_mm}mm;
-    padding: {min(margin_mm, 1.0):.1f}mm {min(margin_mm, 1.2):.1f}mm;
+    padding: 1.5mm 1.5mm;
     background: #ffffff;
     overflow: hidden;
     display: flex;
@@ -391,13 +391,13 @@ html, body {{
 }}
 .lbl-brand {{
     flex-shrink: 0;
-    font-size: {14.5 * scale:.1f}pt;
+    font-size: {14.0 * scale:.1f}pt;
     font-weight: 800;
     text-transform: uppercase;
     text-align: center;
     letter-spacing: 0.4px;
-    line-height: 1.12;
-    margin-bottom: 1.0mm;
+    line-height: 1.1;
+    margin-bottom: 0.8mm;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -408,10 +408,10 @@ html, body {{
     border-collapse: collapse;
 }}
 .lbl-specs td {{
-    font-size: {9.2 * scale:.1f}pt;
+    font-size: {9.0 * scale:.1f}pt;
     font-weight: 400;
-    line-height: 1.32;
-    padding: 0.35mm 0;
+    line-height: 1.24;
+    padding: 0.25mm 0;
     vertical-align: top;
 }}
 .lbl-specs tr.mrp-row td {{
@@ -428,15 +428,17 @@ html, body {{
     word-break: break-word;
 }}
 .lbl-barcode-wrap {{
-    flex-shrink: 0;
-    margin-top: 1.0mm;
-    margin-bottom: 1.0mm;
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    margin: 0.6mm 0;
     text-align: center;
-    padding: 0 0.5mm;
+    padding: 0;
 }}
 .lbl-svg svg {{
     width: 100%;
-    height: 13.5mm;
+    height: 14.5mm;
     display: block;
 }}
 .lbl-bnum {{
@@ -444,14 +446,14 @@ html, body {{
     font-size: {9.0 * scale:.1f}pt;
     font-weight: 700;
     letter-spacing: 0.5px;
-    margin-top: 0.5mm;
+    margin-top: 0.4mm;
     text-align: center;
 }}
 .lbl-footer {{
     flex-shrink: 0;
-    font-size: {7.8 * scale:.1f}pt;
+    font-size: {6.8 * scale:.1f}pt;
     font-weight: 700;
-    line-height: 1.22;
+    line-height: 1.16;
     text-align: left;
 }}
 @media screen {{
@@ -486,26 +488,16 @@ html, body {{
         page-break-inside: avoid;
         break-inside: avoid;
     }}
+    .label-cell {{
+        width: {width_mm}mm !important;
+        height: {max(height_mm - 0.5, 10):.1f}mm !important;
+        padding: 1.5mm 1.5mm !important;
+    }}
 }}
 </style>
 </head>
 <body>
 {body_html}
-<script>
-(function() {{
-    document.querySelectorAll('.label-page, .label-cell').forEach(function(page) {{
-        var inner = page.querySelector('.label-inner');
-        if (!inner) return;
-        var maxH = page.clientHeight - parseFloat(getComputedStyle(page).paddingTop) - parseFloat(getComputedStyle(page).paddingBottom);
-        if (inner.scrollHeight > maxH && maxH > 0) {{
-            var ratio = maxH / inner.scrollHeight;
-            inner.style.transformOrigin = 'top left';
-            inner.style.transform = 'scale(' + ratio.toFixed(4) + ')';
-            inner.style.width = (100 / ratio).toFixed(2) + '%';
-        }}
-    }});
-}})();
-</script>
 </body>
 </html>"""
 
