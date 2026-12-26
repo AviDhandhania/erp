@@ -132,32 +132,64 @@ def parse_ewaybill_json(data: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+MAX_EWAYBILL_BYTES = 10 * 1024 * 1024  # 10 MB
+MAX_EWAYBILL_TEXT_LEN = 500_000
+MAX_PDF_PAGES = 20
+ALLOWED_EXTENSIONS = {".pdf", ".json", ".txt"}
+
+
 def _read_file_text_or_json(file_url: str) -> tuple[str, dict[str, Any] | None]:
-    file_doc = frappe.get_doc("File", {"file_url": file_url})
-    full_path = file_doc.get_full_path()
-    if not os.path.isfile(full_path):
+    clean_url = (file_url or "").strip()
+    if not (clean_url.startswith("/files/") or clean_url.startswith("/private/files/")):
+        frappe.throw(_("Invalid e-Way Bill file path."))
+
+    file_doc = frappe.get_doc("File", {"file_url": clean_url})
+    file_doc.check_permission("read")
+
+    full_path = os.path.realpath(file_doc.get_full_path())
+    site_root = os.path.realpath(frappe.get_site_path())
+    if not full_path.startswith(site_root + os.sep) or not os.path.isfile(full_path):
         frappe.throw(_("Uploaded e-Way Bill file not found on disk."))
 
+    if os.path.getsize(full_path) > MAX_EWAYBILL_BYTES:
+        frappe.throw(_("Uploaded e-Way Bill file exceeds 10 MB limit."))
+
     ext = os.path.splitext(full_path)[1].lower()
+    if ext not in ALLOWED_EXTENSIONS:
+        frappe.throw(_("Only PDF, JSON, or TXT e-Way Bill files are allowed."))
+
     if ext == ".json":
         with open(full_path, encoding="utf-8") as fh:
-            return "", json.load(fh)
+            try:
+                obj = json.load(fh)
+            except json.JSONDecodeError:
+                frappe.throw(_("Invalid e-Way Bill JSON file."))
+        if not isinstance(obj, dict):
+            frappe.throw(_("e-Way Bill JSON must be a JSON object."))
+        return "", obj
 
     if ext == ".pdf":
         from pypdf import PdfReader
 
         reader = PdfReader(full_path)
+        if len(reader.pages) > MAX_PDF_PAGES:
+            frappe.throw(_("e-Way Bill PDF exceeds maximum allowed pages ({0}).").format(MAX_PDF_PAGES))
         text = "\n".join((page.extract_text() or "") for page in reader.pages)
-        return text, None
+        return text[:MAX_EWAYBILL_TEXT_LEN], None
 
     with open(full_path, encoding="utf-8", errors="ignore") as fh:
-        return fh.read(), None
+        return fh.read(MAX_EWAYBILL_TEXT_LEN), None
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def extract_ewaybill_data(file_url: str | None = None, raw_text: str | None = None) -> dict[str, Any]:
     """Extract e-Way Bill details from uploaded PDF/JSON or pasted text and match Supplier."""
-    frappe.has_permission("Purchase Invoice", "read", throw=True)
+    if not (
+        frappe.has_permission("Purchase Invoice", "read")
+        or frappe.has_permission("Purchase Receipt", "read")
+    ):
+        frappe.throw(_("Insufficient permissions to import e-Way Bill data."), frappe.PermissionError)
+
     if not file_url and not raw_text:
         frappe.throw(_("Upload an e-Way Bill PDF/JSON or paste e-Way Bill text."))
 
@@ -166,20 +198,29 @@ def extract_ewaybill_data(file_url: str | None = None, raw_text: str | None = No
         parsed = parse_ewaybill_json(json_obj) if json_obj is not None else parse_ewaybill_text(text)
     else:
         stripped = (raw_text or "").strip()
+        if len(stripped) > MAX_EWAYBILL_TEXT_LEN:
+            frappe.throw(_("Pasted e-Way Bill text exceeds maximum allowed length."))
         if stripped.startswith("{"):
-            parsed = parse_ewaybill_json(json.loads(stripped))
+            try:
+                obj = json.loads(stripped)
+            except json.JSONDecodeError:
+                frappe.throw(_("Invalid e-Way Bill JSON."))
+            if not isinstance(obj, dict):
+                frappe.throw(_("e-Way Bill JSON must be a JSON object."))
+            parsed = parse_ewaybill_json(obj)
         else:
             parsed = parse_ewaybill_text(stripped)
 
     matched_supplier = None
-    if parsed.get("supplier_gstin"):
-        matched_supplier = frappe.db.get_value(
-            "Supplier", {"gstin": parsed["supplier_gstin"]}, "name"
-        )
-    if not matched_supplier and parsed.get("supplier_name"):
-        matched_supplier = frappe.db.get_value(
-            "Supplier", {"supplier_name": ["like", f"%{parsed['supplier_name'][:30]}%"]}, "name"
-        )
+    if frappe.has_permission("Supplier", "read"):
+        if parsed.get("supplier_gstin"):
+            matched_supplier = frappe.db.get_value(
+                "Supplier", {"gstin": parsed["supplier_gstin"]}, "name"
+            )
+        if not matched_supplier and parsed.get("supplier_name"):
+            matched_supplier = frappe.db.get_value(
+                "Supplier", {"supplier_name": ["like", f"%{parsed['supplier_name'][:30]}%"]}, "name"
+            )
 
     parsed["matched_supplier"] = matched_supplier
     return parsed
