@@ -43,9 +43,9 @@ doctype_js = {
 	"Pick List": "public/js/pick_list.js",
 	"Delivery Note": ["public/js/delivery_note.js", "public/js/barcode_scanner.js"],
 	"Stock Entry": ["public/js/stock_entry.js", "public/js/barcode_scanner.js"],
-	"Purchase Receipt": "public/js/barcode_scanner.js",
+	"Purchase Receipt": ["public/js/barcode_scanner.js", "public/js/ewaybill_purchase.js"],
 	"Purchase Order": "public/js/barcode_scanner.js",
-	"Purchase Invoice": "public/js/barcode_scanner.js",
+	"Purchase Invoice": ["public/js/barcode_scanner.js", "public/js/ewaybill_purchase.js"],
 	"Sales Invoice": "public/js/barcode_scanner.js",
 	"Stock Reconciliation": "public/js/barcode_scanner.js",
 }
