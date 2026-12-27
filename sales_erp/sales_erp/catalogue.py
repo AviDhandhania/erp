@@ -21,6 +21,36 @@ METADATA_FIELDS = {
 }
 
 
+def _dynamic_metadata_fields():
+    """Return active Clothing Metadata fields configured in Clothing Metadata Settings."""
+    meta = frappe.get_meta("Item")
+    raw_map = None
+    try:
+        from clothing_metadata.taxonomy import get_dynamic_metadata_field_map
+
+        raw_map = get_dynamic_metadata_field_map()
+    except Exception:
+        raw_map = None
+
+    if not raw_map:
+        raw_map = {
+            "Category": "custom_clothing_category",
+            "Product Type": "custom_clothing_product_type",
+            "Fit": "custom_clothing_fit",
+            "Pattern": "custom_clothing_pattern",
+        }
+
+    fields = []
+    seen = set()
+    for label, fieldname in raw_map.items():
+        if not fieldname or fieldname in seen or not meta.has_field(fieldname):
+            continue
+        seen.add(fieldname)
+        key = fieldname.removeprefix("custom_clothing_")
+        fields.append({"key": key, "label": label, "fieldname": fieldname})
+    return fields
+
+
 def _clean(value, limit=MAX_SEARCH_LENGTH):
     return (value or "").strip()[:limit]
 
@@ -188,9 +218,13 @@ def _templates(
         filters["item_group"] = ["in", allowed_groups]
     if brand:
         filters["brand"] = brand
-    for key, fieldname in METADATA_FIELDS.items():
-        if metadata and metadata.get(key):
-            filters[fieldname] = metadata[key]
+    field_map = {m["key"]: m["fieldname"] for m in _dynamic_metadata_fields()}
+    for key, val in (metadata or {}).items():
+        if not val:
+            continue
+        fieldname = field_map.get(key) or (key if meta.has_field(key) else None)
+        if fieldname:
+            filters[fieldname] = val
     kwargs = {}
     meta = frappe.get_meta("Item")
     if search:
@@ -212,15 +246,11 @@ def _templates(
         "image",
         "stock_uom",
     ]
-    for opt_field in (
-        "custom_article_number",
-        "custom_clothing_category",
-        "custom_clothing_product_type",
-        "custom_clothing_fit",
-        "custom_clothing_pattern",
-    ):
-        if meta.has_field(opt_field):
-            fields.append(opt_field)
+    for m in _dynamic_metadata_fields():
+        if m["fieldname"] not in fields:
+            fields.append(m["fieldname"])
+    if meta.has_field("custom_article_number") and "custom_article_number" not in fields:
+        fields.append("custom_article_number")
 
     return frappe.get_list(
         "Item",
@@ -238,10 +268,11 @@ def get_catalogue(
     search=None,
     item_group=None,
     brand=None,
-    collection=None,
-    fabric=None,
+    metadata_filters=None,
+    category=None,
+    product_type=None,
     fit=None,
-    season=None,
+    pattern=None,
     customer=None,
     page=1,
     page_size=PAGE_SIZE,
@@ -252,15 +283,23 @@ def get_catalogue(
     search = _clean(search)
     item_group = _clean(item_group, 140)
     brand = _clean(brand, 140)
+    parsed_meta = frappe.parse_json(metadata_filters) if isinstance(metadata_filters, str) else (metadata_filters or {})
+    if not isinstance(parsed_meta, dict):
+        parsed_meta = {}
     metadata = {
-        key: _clean(value, 140)
-        for key, value in {
-            "collection": collection,
-            "fabric": fabric,
-            "fit": fit,
-            "season": season,
-        }.items()
+        _clean(k, 80): _clean(v, 140)
+        for k, v in parsed_meta.items()
+        if _clean(v, 140)
     }
+    for k, v in {
+        "category": category,
+        "product_type": product_type,
+        "fit": fit,
+        "pattern": pattern,
+    }.items():
+        cleaned = _clean(v, 140)
+        if cleaned and k not in metadata:
+            metadata[k] = cleaned
     page = max(cint(page), 1)
     page_size = min(max(cint(page_size), 1), MAX_PAGE_SIZE)
     if customer:
@@ -331,9 +370,15 @@ def get_catalogue(
             }
         )
 
+    dyn_fields = _dynamic_metadata_fields()
     products = []
     for template in template_rows:
         images = galleries.get(template.name, [])
+        meta_chips = [
+            {"key": m["key"], "label": m["label"], "value": template.get(m["fieldname"])}
+            for m in dyn_fields
+            if template.get(m["fieldname"])
+        ]
         products.append(
             {
                 "item_code": template.name,
@@ -345,6 +390,7 @@ def get_catalogue(
                 "product_type": template.get("custom_clothing_product_type"),
                 "fit": template.get("custom_clothing_fit"),
                 "pattern": template.get("custom_clothing_pattern"),
+                "metadata": meta_chips,
                 "description": template.description,
                 "image": images[0]["image"] if images else None,
                 "images": images,
@@ -369,7 +415,9 @@ def get_catalogue_filters():
     if allowed_groups:
         item_filters["item_group"] = ["in", allowed_groups]
     metadata = {}
-    for key, fieldname in METADATA_FIELDS.items():
+    metadata_fields_list = []
+    for m in _dynamic_metadata_fields():
+        fieldname = m["fieldname"]
         rows = frappe.get_list(
             "Item",
             filters=item_filters,
@@ -378,7 +426,16 @@ def get_catalogue_filters():
             order_by=f"{fieldname} asc",
             limit=500,
         )
-        metadata[key] = [row.get(fieldname) for row in rows if row.get(fieldname)]
+        vals = [row.get(fieldname) for row in rows if row.get(fieldname)]
+        metadata[m["key"]] = vals
+        metadata_fields_list.append(
+            {
+                "key": m["key"],
+                "label": m["label"],
+                "fieldname": fieldname,
+                "values": vals,
+            }
+        )
     if frappe.has_permission("Customer", "read"):
         retailers = frappe.get_list(
             "Customer",
@@ -444,5 +501,6 @@ def get_catalogue_filters():
             "Brand", pluck="name", order_by="name asc", limit=500
         ),
         "retailers": retailers,
+        "metadata_fields": metadata_fields_list,
         **metadata,
     }

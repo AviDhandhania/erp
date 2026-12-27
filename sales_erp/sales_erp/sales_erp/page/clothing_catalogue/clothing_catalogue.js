@@ -16,11 +16,9 @@ class ClothingCatalogue {
 			item_group: "",
 			brand: "",
 			customer: "",
-			collection: "",
-			fabric: "",
-			fit: "",
-			season: "",
+			metadata_filters: {},
 		};
+		this.metadata_fields = [];
 		this.retailers = [];
 		this.retailer_filter = { search: "", territory: "", customer_group: "" };
 		this.selection = new Map();
@@ -108,12 +106,7 @@ class ClothingCatalogue {
 						<button type="button" class="btn btn-default btn-sm reset-catalogue-filters hidden">${__("Reset")}</button>
 					</div>
 
-					<div class="filter-attributes-row">
-						<select class="form-control input-sm" data-catalogue-filter="collection"><option value="">${__("All Collections")}</option></select>
-						<select class="form-control input-sm" data-catalogue-filter="fabric"><option value="">${__("All Fabrics")}</option></select>
-						<select class="form-control input-sm" data-catalogue-filter="fit"><option value="">${__("All Fits")}</option></select>
-						<select class="form-control input-sm" data-catalogue-filter="season"><option value="">${__("All Seasons")}</option></select>
-					</div>
+					<div class="filter-attributes-row"></div>
 				</section>
 
 				<!-- 3. Status Strip -->
@@ -154,8 +147,14 @@ class ClothingCatalogue {
 			this.refresh();
 		});
 
-		this.$root.find("[data-catalogue-filter]").on("change", (event) => {
-			this.state[event.currentTarget.dataset.catalogueFilter] = event.currentTarget.value;
+		this.$root.on("change", "[data-catalogue-filter]", (event) => {
+			const key = event.currentTarget.dataset.catalogueFilter;
+			const val = event.currentTarget.value;
+			if (val) {
+				this.state.metadata_filters[key] = val;
+			} else {
+				delete this.state.metadata_filters[key];
+			}
 			this.state.page = 1;
 			this.toggle_reset_button();
 			this.refresh();
@@ -165,10 +164,7 @@ class ClothingCatalogue {
 			this.state.search = "";
 			this.state.item_group = "";
 			this.state.brand = "";
-			this.state.collection = "";
-			this.state.fabric = "";
-			this.state.fit = "";
-			this.state.season = "";
+			this.state.metadata_filters = {};
 			this.state.page = 1;
 			this.$root.find(".catalogue-search").val("");
 			this.$root.find(".catalogue-group, .catalogue-brand, [data-catalogue-filter]").val("");
@@ -249,14 +245,12 @@ class ClothingCatalogue {
 	}
 
 	toggle_reset_button() {
+		const has_meta = Object.values(this.state.metadata_filters || {}).some(Boolean);
 		const has_filter = Boolean(
 			this.state.search ||
 			this.state.item_group ||
 			this.state.brand ||
-			this.state.collection ||
-			this.state.fabric ||
-			this.state.fit ||
-			this.state.season
+			has_meta
 		);
 		this.$root.find(".reset-catalogue-filters").toggleClass("hidden", !has_filter);
 	}
@@ -311,8 +305,17 @@ class ClothingCatalogue {
 		const { message } = await frappe.call("sales_erp.catalogue.get_catalogue_filters");
 		this.fill_select(".catalogue-group", message.item_groups || []);
 		this.fill_select(".catalogue-brand", message.brands || []);
-		["collection", "fabric", "fit", "season"].forEach((field) => {
-			this.fill_select(`[data-catalogue-filter="${field}"]`, message[field] || []);
+		this.metadata_fields = message.metadata_fields || [];
+		const $attrRow = this.$root.find(".filter-attributes-row").empty();
+		this.metadata_fields.forEach((field) => {
+			if (!field.values || !field.values.length) return;
+			const $select = $(
+				`<select class="form-control input-sm" data-catalogue-filter="${this.escape(field.key)}">
+					<option value="">${__("All {0}", [this.escape(field.label)])}</option>
+				</select>`
+			);
+			field.values.forEach((val) => $select.append($("<option>", { value: val, text: val })));
+			$attrRow.append($select);
 		});
 
 		this.retailers = message.retailers || [];
@@ -765,7 +768,8 @@ class ClothingCatalogue {
 			})
 			.join("");
 
-		const chips = [product.style_code, product.collection, product.fabric, product.fit, product.season]
+		const metaValues = (product.metadata || []).map((m) => m.value);
+		const chips = [product.style_code, ...metaValues]
 			.filter(Boolean)
 			.map((value) => `<span class="attr-chip">${this.escape(value)}</span>`)
 			.join("");
