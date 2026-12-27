@@ -334,8 +334,6 @@ def get_catalogue(
     products = []
     for template in template_rows:
         images = galleries.get(template.name, [])
-        if template.image and template.image not in {row["image"] for row in images}:
-            images.insert(0, {"image": template.image, "caption": template.item_name})
         products.append(
             {
                 "item_code": template.name,
@@ -348,7 +346,7 @@ def get_catalogue(
                 "fit": template.get("custom_clothing_fit"),
                 "pattern": template.get("custom_clothing_pattern"),
                 "description": template.description,
-                "image": template.image or (images[0]["image"] if images else None),
+                "image": images[0]["image"] if images else None,
                 "images": images,
                 "uom": template.stock_uom,
                 "variants": grouped.get(template.name, []),
