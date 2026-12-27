@@ -101,7 +101,7 @@ class ClothingCatalogue {
 								autocomplete="off"
 							>
 						</div>
-						<select class="form-control catalogue-group"><option value="">${__("All Categories")}</option></select>
+						<select class="form-control catalogue-group"><option value="">${__("All Item Groups")}</option></select>
 						<select class="form-control catalogue-brand"><option value="">${__("All Brands")}</option></select>
 						<button type="button" class="btn btn-default btn-sm reset-catalogue-filters hidden">${__("Reset")}</button>
 					</div>
