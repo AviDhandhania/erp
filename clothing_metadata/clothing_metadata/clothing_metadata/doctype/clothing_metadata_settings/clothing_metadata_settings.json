@@ -7,6 +7,11 @@
   "info_section",
   "clothing_root_item_group",
   "quick_editor_html",
+  "defaults_section",
+  "default_brand",
+  "col_break_defaults",
+  "enable_auto_variants",
+  "default_variant_attributes",
   "article_number_section",
   "article_number_prefix",
   "col_break_article",
@@ -39,6 +44,37 @@
    "fieldname": "quick_editor_html",
    "fieldtype": "HTML",
    "label": "Quick Editor"
+  },
+  {
+   "fieldname": "defaults_section",
+   "fieldtype": "Section Break",
+   "label": "Auto Brand & Variant Defaults"
+  },
+  {
+   "description": "Automatically selects this Brand for new items under Clothing Root Item Group.",
+   "fieldname": "default_brand",
+   "fieldtype": "Link",
+   "label": "Default Brand",
+   "options": "Brand"
+  },
+  {
+   "fieldname": "col_break_defaults",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "description": "Automatically checks Has Variants and fills the Variant Attributes table below for new items under Clothing Root Item Group.",
+   "fieldname": "enable_auto_variants",
+   "fieldtype": "Check",
+   "label": "Auto-Fill Variant Attributes"
+  },
+  {
+   "depends_on": "eval:doc.enable_auto_variants",
+   "description": "Attributes to auto-fill on new Clothing template items. Rows with a specific Item Group override blank (global) rows for that subgroup.",
+   "fieldname": "default_variant_attributes",
+   "fieldtype": "Table",
+   "label": "Default Variant Attributes",
+   "options": "Clothing Default Variant Attribute"
   },
   {
    "fieldname": "article_number_section",

@@ -150,6 +150,26 @@ def _product_images(item_codes):
     return images
 
 
+def _clothing_item_groups():
+    """Return all Item Group names under Clothing Metadata Settings -> clothing_root_item_group."""
+    root = "Apparel"
+    if frappe.db.exists("DocType", "Clothing Metadata Settings"):
+        val = (
+            frappe.db.get_single_value("Clothing Metadata Settings", "clothing_root_item_group")
+            or ""
+        ).strip()
+        if val:
+            root = val
+    bounds = frappe.db.get_value("Item Group", root, ["lft", "rgt"], as_dict=True)
+    if not bounds:
+        return None
+    return frappe.db.sql(
+        "SELECT name FROM `tabItem Group` WHERE lft >= %s AND rgt <= %s",
+        (bounds.lft, bounds.rgt),
+        pluck=True,
+    )
+
+
 def _templates(
     search=None,
     item_group=None,
@@ -159,8 +179,13 @@ def _templates(
     page_size=PAGE_SIZE,
 ):
     filters = {"disabled": 0, "has_variants": 1, "is_sales_item": 1}
+    allowed_groups = _clothing_item_groups()
     if item_group:
+        if allowed_groups is not None and item_group not in allowed_groups:
+            return []
         filters["item_group"] = item_group
+    elif allowed_groups:
+        filters["item_group"] = ["in", allowed_groups]
     if brand:
         filters["brand"] = brand
     for key, fieldname in METADATA_FIELDS.items():
@@ -341,7 +366,10 @@ def get_catalogue(
 @frappe.whitelist()
 def get_catalogue_filters():
     require_role(CATALOGUE_ROLES)
+    allowed_groups = _clothing_item_groups()
     item_filters = {"disabled": 0, "has_variants": 1, "is_sales_item": 1}
+    if allowed_groups:
+        item_filters["item_group"] = ["in", allowed_groups]
     metadata = {}
     for key, fieldname in METADATA_FIELDS.items():
         rows = frappe.get_list(
@@ -403,10 +431,13 @@ def get_catalogue_filters():
                         r["primary_address"] = ", ".join(
                             p for p in [a.get("address_line1"), a.get("city"), a.get("state"), a.get("pincode"), a.get("country")] if p
                         )
+    ig_filters = {"is_group": 0}
+    if allowed_groups:
+        ig_filters["name"] = ["in", allowed_groups]
     return {
         "item_groups": frappe.get_list(
             "Item Group",
-            filters={"is_group": 0},
+            filters=ig_filters,
             pluck="name",
             order_by="name asc",
             limit=500,

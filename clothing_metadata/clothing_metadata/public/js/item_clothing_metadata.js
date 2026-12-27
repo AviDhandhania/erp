@@ -58,24 +58,66 @@ function _sync_clothing_group_visibility(frm) {
         return;
     }
     frappe.call({
-        method: "clothing_metadata.taxonomy.is_clothing_item_group_api",
+        method: "clothing_metadata.taxonomy.get_clothing_item_defaults",
         args: { item_group: grp },
         callback(r) {
-            const isClothing = !!r.message;
+            const data = r.message || {};
+            const isClothing = !!data.is_clothing;
             frm.__is_clothing_group = isClothing;
             clothingFields.forEach((f) => frm.fields_dict[f] && frm.toggle_display(f, isClothing));
             if (isClothing) {
                 _refresh_clothing_metadata_options(frm);
                 _prefill_article_and_item_code(frm);
-            } else if (frm.is_new() && frm.__prefilled_article && frm.doc.custom_article_number === frm.__prefilled_article) {
-                if (frm.doc.item_code === frm.__prefilled_article) {
-                    frm.set_value("item_code", "");
+                _prefill_clothing_defaults(frm, data);
+            } else {
+                if (frm.is_new() && frm.__prefilled_article && frm.doc.custom_article_number === frm.__prefilled_article) {
+                    if (frm.doc.item_code === frm.__prefilled_article) {
+                        frm.set_value("item_code", "");
+                    }
+                    frm.set_value("custom_article_number", "");
+                    frm.__prefilled_article = null;
                 }
-                frm.set_value("custom_article_number", "");
-                frm.__prefilled_article = null;
+                if (frm.is_new() && frm.__prefilled_brand && frm.doc.brand === frm.__prefilled_brand) {
+                    frm.set_value("brand", "");
+                    frm.__prefilled_brand = null;
+                }
+                if (frm.is_new() && frm.__prefilled_variants) {
+                    frm.set_value("has_variants", 0);
+                    frm.clear_table("attributes");
+                    frm.refresh_field("attributes");
+                    frm.__prefilled_variants = false;
+                }
             }
         },
     });
+}
+
+function _prefill_clothing_defaults(frm, data) {
+    if (!frm.is_new() || frm.doc.variant_of || !frm.__is_clothing_group) return;
+
+    const defaultBrand = (data.default_brand || "").trim();
+    if (defaultBrand && (!frm.doc.brand || frm.doc.brand === frm.__prefilled_brand)) {
+        frm.__prefilled_brand = defaultBrand;
+        frm.set_value("brand", defaultBrand);
+    }
+
+    const attrs = Array.isArray(data.variant_attributes) ? data.variant_attributes : [];
+    const hasExistingAttrs = Array.isArray(frm.doc.attributes) && frm.doc.attributes.length > 0;
+    if (data.enable_auto_variants && attrs.length && (!hasExistingAttrs || frm.__prefilled_variants)) {
+        frm.__prefilled_variants = true;
+        if (!frm.doc.has_variants) {
+            frm.set_value("has_variants", 1);
+        }
+        if (frm.doc.variant_based_on !== "Item Attribute") {
+            frm.set_value("variant_based_on", "Item Attribute");
+        }
+        frm.clear_table("attributes");
+        attrs.forEach((attr) => {
+            const row = frm.add_child("attributes");
+            row.attribute = attr;
+        });
+        frm.refresh_field("attributes");
+    }
 }
 
 function _prefill_article_and_item_code(frm) {

@@ -92,4 +92,29 @@ $(document).ready(() => {
 			return results;
 		};
 	}
+
+	// Fix India Compliance ItemQuickEntryForm race where empty/stale onchange clears gst_hsn_code
+	const proto = frappe.ui?.form?.ItemQuickEntryForm?.prototype;
+	if (proto && typeof proto.set_hsn_from_item_group === "function" && !proto.__hsn_fix_applied) {
+		proto.__hsn_fix_applied = true;
+		proto.set_hsn_from_item_group = function () {
+			const item_group_field = this.dialog?.fields_dict?.item_group;
+			if (!item_group_field) return;
+
+			item_group_field.df.onchange = async () => {
+				const group = (
+					(typeof item_group_field.get_value === "function"
+						? item_group_field.get_value()
+						: item_group_field.value) || ""
+				).trim();
+				if (!group) return;
+
+				const res = await frappe.db.get_value("Item Group", group, "gst_hsn_code");
+				const hsn = res?.message?.gst_hsn_code;
+				if (hsn) {
+					this.dialog.set_value("gst_hsn_code", hsn);
+				}
+			};
+		};
+	}
 });

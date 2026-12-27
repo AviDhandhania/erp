@@ -145,10 +145,44 @@ def on_item_validate(doc, method=None):
         doc.custom_barcode_symbology = first.barcode_type or "Code 128"
 
 
+def _get_clothing_root_group_bounds() -> tuple[str, int, int] | None:
+    """Return (root_name, lft, rgt) for the configured Clothing Root Item Group."""
+    root = "Apparel"
+    if frappe.db.exists("DocType", "Clothing Metadata Settings"):
+        val = (frappe.db.get_single_value("Clothing Metadata Settings", "clothing_root_item_group") or "").strip()
+        if val:
+            root = val
+    bounds = frappe.db.get_value("Item Group", root, ["lft", "rgt"], as_dict=True)
+    if not bounds:
+        return None
+    return root, cint(bounds.lft), cint(bounds.rgt)
+
+
+def _is_apparel_item(item_doc) -> bool:
+    """Return True if item_doc belongs to the configured Clothing Root Item Group or its subgroups."""
+    item_group = (item_doc.get("item_group") or "").strip() if hasattr(item_doc, "get") else str(item_doc or "").strip()
+    if not item_group:
+        return False
+    try:
+        from clothing_metadata.taxonomy import is_clothing_item_group
+        return bool(is_clothing_item_group(item_group))
+    except ImportError:
+        bounds = _get_clothing_root_group_bounds()
+        if not bounds:
+            return False
+        _, root_lft, root_rgt = bounds
+        grp_bounds = frappe.db.get_value("Item Group", item_group, ["lft", "rgt"], as_dict=True)
+        if not grp_bounds:
+            return False
+        return root_lft <= cint(grp_bounds.lft) and cint(grp_bounds.rgt) <= root_rgt
+
+
 def _ensure_item_has_barcode(item_doc, event_type: str = "Generated") -> dict[str, Any]:
-    """Ensure a sellable Item has a permanent barcode; never overwrite an existing one."""
+    """Ensure a sellable Apparel Item has a permanent barcode; never overwrite an existing one."""
     if cint(item_doc.get("has_variants")):
         return {"item_code": item_doc.item_code, "skipped": True, "reason": "Template item"}
+    if not _is_apparel_item(item_doc):
+        return {"item_code": item_doc.item_code, "skipped": True, "reason": "Non-apparel item"}
 
     # If item already has barcodes, preserve the first one and ensure registry sync
     if item_doc.get("barcodes"):
@@ -197,6 +231,8 @@ def on_item_after_insert(doc, method=None):
         return
     if cint(doc.get("has_variants")):
         return
+    if not _is_apparel_item(doc):
+        return
     if doc.flags.get("skip_auto_barcode"):
         return
     _ensure_item_has_barcode(doc, event_type="Generated")
@@ -205,6 +241,8 @@ def on_item_after_insert(doc, method=None):
 def on_item_update(doc, method=None):
     """Sync product metadata changes to Barcode Registry without changing barcode."""
     if cint(doc.get("has_variants")):
+        return
+    if not _is_apparel_item(doc):
         return
     for row in doc.get("barcodes") or []:
         if row.barcode:
@@ -226,7 +264,7 @@ def on_item_trash(doc, method=None):
 
 @frappe.whitelist(methods=["POST"])
 def generate_barcode_for_item(item_code: str) -> dict[str, Any]:
-    """Generate a permanent barcode for an existing Item if it does not already have one."""
+    """Generate a permanent barcode for an existing Apparel Item if it does not already have one."""
     from warehouse_erp.roles import ROLE_BUSINESS_ADMIN
     from warehouse_erp.security import require_role
 
@@ -235,17 +273,25 @@ def generate_barcode_for_item(item_code: str) -> dict[str, Any]:
     doc = frappe.get_doc("Item", item_code)
     if cint(doc.has_variants):
         frappe.throw(_("Template items cannot be assigned sellable barcodes. Generate barcodes on variants."))
+    if not _is_apparel_item(doc):
+        bounds = _get_clothing_root_group_bounds()
+        root_name = bounds[0] if bounds else "Apparel"
+        frappe.throw(_("Barcodes are only generated for items under {0}.").format(root_name))
     return _ensure_item_has_barcode(doc, event_type="Generated")
 
 
 @frappe.whitelist()
 def get_items_without_barcodes(limit: int = 200) -> list[dict[str, Any]]:
-    """Return sellable items (non-templates) that currently have no barcode."""
+    """Return sellable Apparel items (non-templates) that currently have no barcode."""
     from warehouse_erp.roles import ROLE_BUSINESS_ADMIN
     from warehouse_erp.security import require_role
 
     require_role({ROLE_BUSINESS_ADMIN})
     frappe.has_permission("Item", "read", throw=True)
+    bounds = _get_clothing_root_group_bounds()
+    if not bounds:
+        return []
+    _, root_lft, root_rgt = bounds
     rows = frappe.db.sql(
         """
         SELECT
@@ -258,17 +304,63 @@ def get_items_without_barcodes(limit: int = 200) -> list[dict[str, Any]]:
             i.custom_mrp,
             i.standard_rate
         FROM `tabItem` i
+        INNER JOIN `tabItem Group` ig ON ig.name = i.item_group
         LEFT JOIN `tabItem Barcode` ib ON ib.parent = i.name
         WHERE IFNULL(i.has_variants, 0) = 0
           AND IFNULL(i.disabled, 0) = 0
+          AND ig.lft >= %s AND ig.rgt <= %s
           AND ib.name IS NULL
         ORDER BY i.creation DESC
         LIMIT %s
         """,
-        (cint(limit or 200),),
+        (root_lft, root_rgt, cint(limit or 200)),
         as_dict=True,
     )
     return rows
+
+
+@frappe.whitelist(methods=["POST"])
+def remove_non_apparel_barcodes() -> dict[str, Any]:
+    """Remove Barcode Registry entries (and Item barcodes) for items outside Clothing Root Item Group."""
+    from warehouse_erp.roles import ROLE_BUSINESS_ADMIN
+    from warehouse_erp.security import require_role
+
+    require_role({ROLE_BUSINESS_ADMIN})
+    regs = frappe.get_all("Barcode Registry", fields=["name", "item_code"])
+    removed_registry = []
+    for reg in regs:
+        item_group = frappe.db.get_value("Item", reg.item_code, "item_group") if reg.item_code else None
+        if not _is_apparel_item(item_group):
+            frappe.delete_doc("Barcode Registry", reg.name, ignore_permissions=True, force=True)
+            removed_registry.append({"barcode": reg.name, "item_code": reg.item_code, "item_group": item_group})
+
+    item_rows = frappe.db.sql(
+        """
+        SELECT DISTINCT i.name AS item_code, i.item_group
+        FROM `tabItem` i
+        INNER JOIN `tabItem Barcode` ib ON ib.parent = i.name
+        """,
+        as_dict=True,
+    )
+    cleared_items = []
+    for row in item_rows:
+        if not _is_apparel_item(row.item_group):
+            frappe.db.delete("Item Barcode", {"parent": row.item_code})
+            frappe.db.set_value(
+                "Item",
+                row.item_code,
+                {"custom_primary_barcode": None, "custom_barcode_symbology": None},
+                update_modified=False,
+            )
+            cleared_items.append({"item_code": row.item_code, "item_group": row.item_group})
+
+    frappe.db.commit()
+    return {
+        "removed_registry_count": len(removed_registry),
+        "removed_registry": removed_registry,
+        "cleared_items_count": len(cleared_items),
+        "cleared_items": cleared_items,
+    }
 
 
 @frappe.whitelist(methods=["POST"])

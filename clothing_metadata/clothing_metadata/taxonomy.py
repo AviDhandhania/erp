@@ -350,13 +350,87 @@ def is_clothing_item_group_api(item_group: str | None = None) -> bool:
     return is_clothing_item_group(item_group)
 
 
-def on_item_before_insert(doc, method=None):
-    """Auto-generate Article Number and Item Code for new Clothing Items; inherit Article Number on variants."""
-    if doc.get("variant_of"):
-        tmpl_art = (frappe.db.get_value("Item", doc.variant_of, "custom_article_number") or "").strip()
-        if tmpl_art:
-            doc.custom_article_number = tmpl_art
+def _resolve_default_variant_attributes(settings, item_group: str | None) -> list[str]:
+    """Return ordered default Item Attribute names for item_group, preferring group-specific rows over blank global rows."""
+    if not cint(settings.get("enable_auto_variants")):
+        return []
+    rows = [r for r in (settings.get("default_variant_attributes") or []) if cint(r.get("enabled", 1)) and (r.get("attribute") or "").strip()]
+    if not rows:
+        return []
+
+    grp = (item_group or "").strip()
+    specific: list[str] = []
+    if grp:
+        # Check exact match first, then walk up ancestors within Clothing root
+        cur = grp
+        visited = set()
+        while cur and cur not in visited:
+            visited.add(cur)
+            matched = [r.attribute.strip() for r in rows if (r.get("item_group") or "").strip() == cur]
+            if matched:
+                specific = matched
+                break
+            if cur == get_clothing_root_item_group():
+                break
+            cur = (frappe.db.get_value("Item Group", cur, "parent_item_group") or "").strip()
+
+    chosen = specific if specific else [r.attribute.strip() for r in rows if not (r.get("item_group") or "").strip()]
+    seen: set[str] = set()
+    result: list[str] = []
+    for attr in chosen:
+        if attr not in seen:
+            seen.add(attr)
+            result.append(attr)
+    return result
+
+
+@frappe.whitelist()
+def get_clothing_item_defaults(item_group: str | None = None) -> dict:
+    """Return clothing-group status plus configured default Brand and Variant Attributes."""
+    frappe.has_permission("Item", "read", throw=True)
+    if not is_clothing_item_group(item_group):
+        return {
+            "is_clothing": False,
+            "default_brand": "",
+            "enable_auto_variants": False,
+            "variant_attributes": [],
+        }
+    if not frappe.db.exists("DocType", "Clothing Metadata Settings"):
+        return {
+            "is_clothing": True,
+            "default_brand": "",
+            "enable_auto_variants": False,
+            "variant_attributes": [],
+        }
+    settings = frappe.get_single("Clothing Metadata Settings")
+    return {
+        "is_clothing": True,
+        "default_brand": (settings.get("default_brand") or "").strip(),
+        "enable_auto_variants": bool(cint(settings.get("enable_auto_variants"))),
+        "variant_attributes": _resolve_default_variant_attributes(settings, item_group),
+    }
+
+
+def _apply_clothing_item_defaults(doc, apply_variants: bool = False):
+    """Apply configured default Brand and Variant Attributes to new Clothing template items."""
+    if doc.get("variant_of") or not frappe.db.exists("DocType", "Clothing Metadata Settings"):
         return
+    settings = frappe.get_single("Clothing Metadata Settings")
+    default_brand = (settings.get("default_brand") or "").strip()
+    if default_brand and not (doc.get("brand") or "").strip():
+        doc.brand = default_brand
+
+    if apply_variants and not (doc.get("attributes") or []):
+        attrs = _resolve_default_variant_attributes(settings, doc.get("item_group"))
+        if attrs:
+            doc.has_variants = 1
+            doc.variant_based_on = "Item Attribute"
+            for attr in attrs:
+                doc.append("attributes", {"attribute": attr})
+
+
+def on_item_before_insert(doc, method=None):
+    """Auto-generate Article Number, defaults, and Item Code for new Clothing Items; inherit Article Number on variants."""
     if doc.get("variant_of"):
         tmpl_art = (frappe.db.get_value("Item", doc.variant_of, "custom_article_number") or "").strip()
         if tmpl_art:
@@ -365,6 +439,7 @@ def on_item_before_insert(doc, method=None):
 
     if not is_clothing_item_group(doc.get("item_group")):
         return
+    _apply_clothing_item_defaults(doc, apply_variants=True)
     _apply_hsn_from_metadata(doc)
     if not doc.get("variant_of"):
         existing_art = (doc.get("custom_article_number") or "").strip()
@@ -382,7 +457,7 @@ def on_item_before_insert(doc, method=None):
 
 
 def on_item_validate(doc, method=None):
-    """Auto-generate Article Number, Item Code, and item_name for Clothing Items."""
+    """Auto-generate Article Number, defaults, Item Code, and item_name for Clothing Items."""
     if doc.get("gst_hsn_code"):
         doc.custom_hsn_tax_summary = get_hsn_tax_summary(doc.gst_hsn_code)
     elif doc.meta.has_field("custom_hsn_tax_summary"):
@@ -397,6 +472,7 @@ def on_item_validate(doc, method=None):
     if not is_clothing_item_group(doc.get("item_group")):
         return
 
+    _apply_clothing_item_defaults(doc, apply_variants=doc.is_new())
     _apply_hsn_from_metadata(doc)
     if doc.get("gst_hsn_code"):
         doc.custom_hsn_tax_summary = get_hsn_tax_summary(doc.gst_hsn_code)
