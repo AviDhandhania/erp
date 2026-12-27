@@ -486,6 +486,60 @@ def get_catalogue_filters():
                         r["primary_address"] = ", ".join(
                             p for p in [a.get("address_line1"), a.get("city"), a.get("state"), a.get("pincode"), a.get("country")] if p
                         )
+    missing_contact_names = [
+        r["name"] for r in retailers if not r.get("mobile_no") or not r.get("email_id")
+    ]
+    if missing_contact_names:
+        contact_links = frappe.get_all(
+            "Dynamic Link",
+            filters={
+                "link_doctype": "Customer",
+                "link_name": ["in", missing_contact_names],
+                "parenttype": "Contact",
+            },
+            fields=["link_name", "parent"],
+            order_by="creation desc",
+        )
+        contact_map = {}
+        for l in contact_links:
+            contact_map.setdefault(l.link_name, l.parent)
+        if contact_map:
+            contacts = frappe.get_all(
+                "Contact",
+                filters={"name": ["in", list(set(contact_map.values()))]},
+                fields=["name", "mobile_no", "phone", "email_id"],
+            )
+            contact_by_name = {c["name"]: c for c in contacts}
+            for r in retailers:
+                c = contact_by_name.get(contact_map.get(r["name"]))
+                if not c:
+                    continue
+                if not r.get("mobile_no"):
+                    r["mobile_no"] = c.get("mobile_no") or c.get("phone")
+                if not r.get("email_id"):
+                    r["email_id"] = c.get("email_id")
+
+    territories = sorted(
+        {
+            t
+            for t in (
+                frappe.get_all("Territory", filters={"is_group": 0}, pluck="name", limit=500)
+                + [r.get("territory") for r in retailers if r.get("territory")]
+            )
+            if t
+        }
+    )
+    customer_groups = sorted(
+        {
+            g
+            for g in (
+                frappe.get_all("Customer Group", filters={"is_group": 0}, pluck="name", limit=500)
+                + [r.get("customer_group") for r in retailers if r.get("customer_group")]
+            )
+            if g
+        }
+    )
+
     ig_filters = {"is_group": 0}
     if allowed_groups:
         ig_filters["name"] = ["in", allowed_groups]
@@ -501,6 +555,8 @@ def get_catalogue_filters():
             "Brand", pluck="name", order_by="name asc", limit=500
         ),
         "retailers": retailers,
+        "territories": territories,
+        "customer_groups": customer_groups,
         "metadata_fields": metadata_fields_list,
         **metadata,
     }

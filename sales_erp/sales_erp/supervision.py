@@ -590,12 +590,21 @@ def get_asm_supervision_directory(search=None, status=None, page=1, page_size=20
     or_filters = None
     if search:
         pattern = f"%{search}%"
-        or_filters = {
-            "name": ["like", pattern],
-            "asm": ["like", pattern],
-            "rsm": ["like", pattern],
-            "territory": ["like", pattern],
-        }
+        or_filters = [
+            ["ASM Supervision", "name", "like", pattern],
+            ["ASM Supervision", "asm", "like", pattern],
+            ["ASM Supervision", "rsm", "like", pattern],
+            ["ASM Supervision", "territory", "like", pattern],
+        ]
+        matching_users = frappe.get_all(
+            "User",
+            filters={"full_name": ["like", pattern]},
+            pluck="name",
+            limit=100,
+        )
+        if matching_users:
+            or_filters.append(["ASM Supervision", "asm", "in", matching_users])
+            or_filters.append(["ASM Supervision", "rsm", "in", matching_users])
 
     rows = frappe.get_list(
         "ASM Supervision",

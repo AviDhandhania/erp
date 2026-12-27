@@ -174,7 +174,17 @@ class ClothingCatalogue {
 
 		// Store / Retailer Combobox Events
 		const $storeInput = this.$root.find(".store-search-input");
-		$storeInput.on("focus input", () => {
+		$storeInput.on("focus", () => {
+			const selected = this.retailers.find((r) => r.name === this.state.customer);
+			const currentVal = ($storeInput.val() || "").trim();
+			if (selected && currentVal === (selected.customer_name || selected.name)) {
+				this.retailer_filter.search = "";
+			} else {
+				this.retailer_filter.search = currentVal;
+			}
+			this.render_store_dropdown(true);
+		});
+		$storeInput.on("input", () => {
 			this.retailer_filter.search = $storeInput.val() || "";
 			this.render_store_dropdown(true);
 		});
@@ -319,8 +329,12 @@ class ClothingCatalogue {
 		});
 
 		this.retailers = message.retailers || [];
-		const territories = [...new Set(this.retailers.map((r) => r.territory).filter(Boolean))].sort();
-		const types = [...new Set(this.retailers.map((r) => r.customer_group).filter(Boolean))].sort();
+		const territories = (message.territories && message.territories.length)
+			? message.territories
+			: [...new Set(this.retailers.map((r) => r.territory).filter(Boolean))].sort();
+		const types = (message.customer_groups && message.customer_groups.length)
+			? message.customer_groups
+			: [...new Set(this.retailers.map((r) => r.customer_group).filter(Boolean))].sort();
 		this.fill_select(".store-territory-filter", territories);
 		this.fill_select(".store-type-filter", types);
 		this.render_store_dropdown(false);
@@ -328,6 +342,7 @@ class ClothingCatalogue {
 
 	fill_select(selector, values) {
 		const $select = this.$root.find(selector);
+		$select.find("option:not(:first)").remove();
 		values.forEach((value) => $select.append($("<option>", { value, text: value })));
 	}
 
@@ -424,6 +439,7 @@ class ClothingCatalogue {
 			}
 			this.render_store_context_bar(retailer);
 		} else {
+			this.retailer_filter.search = "";
 			$input.val("");
 			$clear.addClass("hidden");
 			$bar.addClass("hidden").empty();
