@@ -709,9 +709,10 @@ class ClothingCatalogue {
 	}
 
 	product_card(product) {
-		const image = product.image
+		const primaryImage = product.image || (product.images && product.images[0] && product.images[0].image);
+		const image = primaryImage
 			? `<button type="button" class="catalogue-photo-trigger catalogue-image-trigger" data-item-code="${this.escape(product.item_code)}" aria-label="${__("View photos for {0}", [this.escape(product.item_name)])}">
-					<img src="${this.escape(product.image)}" alt="">
+					<img src="${this.escape(primaryImage)}" alt="">
 					${product.images?.length ? `<span class="photo-count-badge">${product.images.length}</span>` : ""}
 			   </button>`
 			: `<div class="catalogue-image-placeholder">${frappe.utils.icon("image", "lg")}</div>`;

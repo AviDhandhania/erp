@@ -348,7 +348,7 @@ def get_catalogue(
                 "fit": template.get("custom_clothing_fit"),
                 "pattern": template.get("custom_clothing_pattern"),
                 "description": template.description,
-                "image": template.image,
+                "image": template.image or (images[0]["image"] if images else None),
                 "images": images,
                 "uom": template.stock_uom,
                 "variants": grouped.get(template.name, []),
