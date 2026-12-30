@@ -73,6 +73,13 @@ def ensure_item_clothing_metadata_fields():
                     "depends_on": "eval:doc.has_variants",
                 },
                 {
+                    "fieldname": "custom_item_status_section",
+                    "label": "",
+                    "fieldtype": "Section Break",
+                    "insert_after": "custom_clothing_washing_dnm",
+                    "collapsible": 0,
+                },
+                {
                     "fieldname": "custom_hsn_tax_summary",
                     "label": "HSN Taxes",
                     "fieldtype": "Data",
