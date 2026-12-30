@@ -256,6 +256,16 @@ def after_install():
                     "collapsible": 1,
                 },
             ],
+            "Customer": [
+                {
+                    "fieldname": "custom_sis_discount_percentage",
+                    "label": "Default Discount (%)",
+                    "fieldtype": "Percent",
+                    "insert_after": "customer_group",
+                    "depends_on": "",
+                    "description": "Discount percentage applied automatically on orders and invoices for this customer. SIS (Shop-in-Shop) customers fall back to Clothing Sales Settings if left at 0.",
+                },
+            ],
             "Sales Order": [
                 {
                     "fieldname": "custom_clothing_request_id",

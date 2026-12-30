@@ -96,6 +96,9 @@ def get_customer_prices(customer, item_codes):
         "selling_price_list": selling_price_list,
         "items": [{"item_code": item_code, "qty": 1} for item_code in item_codes],
     }
+    from sales_erp.sis_discount import get_sis_discount_percentage
+
+    sis_discount = get_sis_discount_percentage(customer)
     prices = {}
     for item_code in item_codes:
         details = _catalogue_item_details(
@@ -115,10 +118,12 @@ def get_customer_prices(customer, item_codes):
             },
             document_context,
         )
+        base_rate = _effective_rate(details)
+        effective_rate = flt(base_rate * (1 - sis_discount / 100), 2) if sis_discount > 0 else base_rate
         prices[item_code] = {
-            "rate": _effective_rate(details),
+            "rate": effective_rate,
             "price_list_rate": details.price_list_rate,
-            "discount_percentage": details.discount_percentage,
+            "discount_percentage": sis_discount if sis_discount > 0 else details.discount_percentage,
             "currency": currency,
         }
     return prices, selling_price_list, currency

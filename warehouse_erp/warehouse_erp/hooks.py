@@ -40,13 +40,14 @@ app_include_js = [
 
 doctype_js = {
 	"Item": ["public/js/item_barcode.js", "public/js/item_warehouse_restrict.js"],
-	"Pick List": "public/js/pick_list.js",
-	"Delivery Note": ["public/js/delivery_note.js", "public/js/barcode_scanner.js"],
-	"Stock Entry": ["public/js/stock_entry.js", "public/js/barcode_scanner.js"],
+	"Pick List": ["public/js/pick_list.js", "public/js/pt_export.js"],
+	"Delivery Note": ["public/js/delivery_note.js", "public/js/barcode_scanner.js", "public/js/pt_export.js"],
+	"Stock Entry": ["public/js/stock_entry.js", "public/js/barcode_scanner.js", "public/js/pt_export.js"],
 	"Purchase Receipt": ["public/js/barcode_scanner.js", "public/js/ewaybill_purchase.js"],
 	"Purchase Order": "public/js/barcode_scanner.js",
 	"Purchase Invoice": ["public/js/barcode_scanner.js", "public/js/ewaybill_purchase.js"],
-	"Sales Invoice": "public/js/barcode_scanner.js",
+	"Sales Invoice": ["public/js/barcode_scanner.js", "public/js/pt_export.js"],
+	"Sales Order": "public/js/pt_export.js",
 	"Stock Reconciliation": "public/js/barcode_scanner.js",
 }
 

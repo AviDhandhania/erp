@@ -7,6 +7,8 @@
   "rsm_warning_days",
   "rsm_grace_days",
   "rsm_escalation_days",
+  "sis_discount_section",
+  "sis_default_discount_percentage",
   "sis_cadence_section",
   "sis_stock_review_cycle_days",
   "sis_stock_review_warning_days",
@@ -68,6 +70,18 @@
    "label": "RSM Escalation Threshold (Days)",
    "default": "85",
    "reqd": 1
+  },
+  {
+   "fieldname": "sis_discount_section",
+   "fieldtype": "Section Break",
+   "label": "SIS Discount Policy"
+  },
+  {
+   "default": "0",
+   "description": "Default discount percentage automatically applied to SIS (Shop-in-Shop) retailers when no customer-specific SIS discount is set. Buy & Sell retailers get 0%.",
+   "fieldname": "sis_default_discount_percentage",
+   "fieldtype": "Percent",
+   "label": "Default SIS Discount (%)"
   },
   {
    "fieldname": "sis_cadence_section",

@@ -15,7 +15,9 @@ doctype_js = {
 	"Item": "public/js/item_template_pricing.js",
 	"Retailer Application": "public/js/retailer_application.js",
 	"Customer": "public/js/customer.js",
-	"Sales Order": "public/js/sales_order.js",
+	"Sales Order": ["public/js/sales_order.js", "public/js/sis_discount.js"],
+	"Delivery Note": "public/js/sis_discount.js",
+	"Sales Invoice": "public/js/sis_discount.js",
 }
 
 doctype_list_js = {
@@ -64,6 +66,15 @@ override_whitelisted_methods = {
 doc_events = {
 	"Customer": {
 		"onload": "sales_erp.security.strip_customer_fields_for_rsm",
+		"validate": "sales_erp.sis_discount.on_customer_validate",
+	},
+	"Sales Order": {
+		"before_insert": "sales_erp.sis_discount.apply_sis_discount_on_doc",
+		"validate": "sales_erp.sis_discount.apply_sis_discount_on_doc",
+	},
+	"Sales Invoice": {
+		"before_insert": "sales_erp.sis_discount.apply_sis_discount_on_doc",
+		"validate": "sales_erp.sis_discount.apply_sis_discount_on_doc",
 	},
 	"Retailer Application": {
 		"onload": "sales_erp.security.strip_retailer_application_fields_for_asm",
@@ -76,6 +87,8 @@ doc_events = {
 		],
 	},
 	"Delivery Note": {
+		"before_insert": "sales_erp.sis_discount.apply_sis_discount_on_doc",
+		"validate": "sales_erp.sis_discount.apply_sis_discount_on_doc",
 		"on_submit": "sales_erp.delivery_follow_up.on_delivery_note_submitted",
 	},
 }
