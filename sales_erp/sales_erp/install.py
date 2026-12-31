@@ -254,6 +254,32 @@ def ensure_style_statement_print_format():
     frappe.db.set_single_value("Print Settings", "repeat_header_footer", 0)
 
 
+def ensure_fiscal_year_naming_series():
+    """Set Sales Invoice naming_series default to SINV-.FYSHORT.-.##### (e.g. SINV-26/27-00001)."""
+    options = "\n".join([
+        "SINV-.FYSHORT.-.#####",
+        "SRET-.FYSHORT.-.#####",
+        "SINV-.YY.-",
+        "SRET-.YY.-",
+        "ACC-SINV-.YYYY.-",
+        "ACC-SINV-RET-.YYYY.-",
+    ])
+    frappe.make_property_setter({
+        "doctype": "Sales Invoice",
+        "fieldname": "naming_series",
+        "property": "options",
+        "value": options,
+        "property_type": "Text",
+    })
+    frappe.make_property_setter({
+        "doctype": "Sales Invoice",
+        "fieldname": "naming_series",
+        "property": "default",
+        "value": "SINV-.FYSHORT.-.#####",
+        "property_type": "Text",
+    })
+
+
 def ensure_company_logo_visible():
     """Unhide Company.company_logo via Property Setter so users can upload the company logo directly."""
     frappe.make_property_setter({
@@ -538,6 +564,7 @@ def after_migrate():
     after_install()
     ensure_sales_erp_sidebar()
     ensure_style_statement_print_format()
+    ensure_fiscal_year_naming_series()
     ensure_company_logo_visible()
     ensure_sales_operational_permissions_and_filters()
     grant_admin_privileges_to_business_admin()

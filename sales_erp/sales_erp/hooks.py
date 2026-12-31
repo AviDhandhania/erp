@@ -51,6 +51,10 @@ website_route_rules = [
 after_install = "sales_erp.install.after_install"
 after_migrate = "sales_erp.install.after_migrate"
 
+naming_series_variables = {
+	"FYSHORT": "sales_erp.naming.parse_fiscal_year",
+}
+
 extend_bootinfo = "sales_erp.boot.restrict_sales_app_visibility"
 boot_session = "sales_erp.boot.restrict_sales_app_visibility"
 
