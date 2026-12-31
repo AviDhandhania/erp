@@ -372,8 +372,15 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 	seq_no = 1
 
 	for heading in group_order:
+		grp_discovered_sizes: set[str] = set()
+		for entry in grouped_rows[heading].values():
+			for s, q in entry["sizes"].items():
+				if q:
+					grp_discovered_sizes.add(s)
+		grp_sizes = sorted(grp_discovered_sizes, key=_size_sort_key)
+
 		rows_out = []
-		grp_size_totals: dict[str, float] = {s: 0.0 for s in sizes}
+		grp_size_totals: dict[str, float] = {s: 0.0 for s in grp_sizes}
 		grp_qty = 0.0
 		grp_gross = 0.0
 		grp_net = 0.0
@@ -381,7 +388,7 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 		for entry in grouped_rows[heading].values():
 			entry["s_no"] = seq_no
 			seq_no += 1
-			for s in sizes:
+			for s in grp_sizes:
 				q = flt(entry["sizes"].get(s, 0.0))
 				grp_size_totals[s] += q
 				grand_size_totals[s] += q
@@ -394,6 +401,7 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 		grand_net_amt = flt(grand_net_amt + grp_net, 2)
 		groups.append({
 			"heading": heading,
+			"sizes": grp_sizes,
 			"rows": rows_out,
 			"size_totals": grp_size_totals,
 			"total_qty": grp_qty,
@@ -445,6 +453,7 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 		"receiver": receiver,
 		"consignee": consignee,
 		"sizes": sizes,
+		"same_sizes": len({tuple(g["sizes"]) for g in groups}) <= 1,
 		"groups": groups,
 		"grand_totals": {
 			"size_totals": grand_size_totals,
