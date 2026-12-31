@@ -233,7 +233,7 @@ def ensure_sales_erp_sidebar():
 
 
 def ensure_style_statement_print_format():
-    """Import the STYLE STATEMENT GST Invoice Print Format and ensure it is available on Sales Invoice."""
+    """Import the STYLE STATEMENT GST Invoice Print Format and set it as Sales Invoice default."""
     pf_file = os.path.join(
         os.path.dirname(__file__),
         "sales_erp",
@@ -243,6 +243,13 @@ def ensure_style_statement_print_format():
     )
     if os.path.exists(pf_file):
         frappe.modules.import_file.import_file_by_path(pf_file, force=True, ignore_version=True)
+    frappe.make_property_setter({
+        "doctype": "Sales Invoice",
+        "property": "default_print_format",
+        "value": "STYLE STATEMENT GST Invoice",
+        "property_type": "Data",
+        "doctype_or_field": "DocType",
+    })
 
 
 def ensure_company_logo_visible():
