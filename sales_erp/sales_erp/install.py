@@ -250,6 +250,8 @@ def ensure_style_statement_print_format():
         "property_type": "Data",
         "doctype_or_field": "DocType",
     })
+    frappe.db.set_single_value("Print Settings", "pdf_page_size", "A4")
+    frappe.db.set_single_value("Print Settings", "repeat_header_footer", 0)
 
 
 def ensure_company_logo_visible():
