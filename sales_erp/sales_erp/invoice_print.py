@@ -477,13 +477,13 @@ def _paginate_invoice(
 	has_long_party: bool,
 ) -> list[dict]:
 	"""Split item groups across A4 pages so every page repeats header, footer, and page number."""
-	body_max = 655 if has_long_party else 690
+	body_max = 710 if has_long_party else 750
 	grand_total_h = 20
 	summary_h = (
-		102
-		+ (62 + 17 * max(1, gst_rows))
-		+ ((52 + 18 * bank_rows) if bank_rows else 0)
-		+ 82
+		112
+		+ (68 + 17 * max(1, gst_rows))
+		+ ((56 + 18 * bank_rows) if bank_rows else 0)
+		+ 95
 	)
 
 	pages: list[dict] = []
