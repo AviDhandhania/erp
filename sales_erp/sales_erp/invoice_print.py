@@ -18,6 +18,56 @@ def _clean_str(val: Any) -> str:
 	return str(val or "").strip()
 
 
+_ONES = (
+	"", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine",
+	"Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen",
+	"Seventeen", "Eighteen", "Nineteen",
+)
+_TENS = ("", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety")
+
+
+def _two_digits_words(n: int) -> str:
+	if n < 20:
+		return _ONES[n]
+	return f"{_TENS[n // 10]} {_ONES[n % 10]}".strip()
+
+
+def _int_to_words_indian(n: int) -> str:
+	if n == 0:
+		return "Zero"
+	parts = []
+	crore, n = divmod(n, 10_000_000)
+	if crore:
+		parts.append(f"{_int_to_words_indian(crore)} Crore")
+	lakh, n = divmod(n, 100_000)
+	if lakh:
+		parts.append(f"{_two_digits_words(lakh)} Lakh")
+	thousand, n = divmod(n, 1_000)
+	if thousand:
+		parts.append(f"{_two_digits_words(thousand)} Thousand")
+	hundred, n = divmod(n, 100)
+	if hundred:
+		parts.append(f"{_ONES[hundred]} Hundred")
+	if n:
+		parts.append(_two_digits_words(n))
+	return " ".join(parts)
+
+
+def _format_money_in_words(amount: float, currency: str = "INR") -> str:
+	"""Format Indian currency in words: no commas, no 'and' within rupees, '& Paise' before paise."""
+	amt = abs(flt(amount, 2))
+	if currency and currency.upper() != "INR":
+		raw = _clean_str(money_in_words(amt, currency)).replace(",", "")
+		return re.sub(r"\bAnd\b", "&", raw, flags=re.IGNORECASE)
+	total_paise = int(round(amt * 100))
+	rupees, paise = divmod(total_paise, 100)
+	rupees_words = _int_to_words_indian(rupees)
+	if paise:
+		paise_words = _two_digits_words(paise)
+		return f"Rupees {rupees_words} & Paise {paise_words} Only."
+	return f"Rupees {rupees_words} Only."
+
+
 def _extract_cin(company_doc: dict[str, Any]) -> str:
 	cin = _clean_str(company_doc.get("custom_cin")) or _clean_str(company_doc.get("cin"))
 	if cin:
@@ -462,13 +512,18 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 			template_docs[row.name] = row
 
 	variant_sizes: dict[str, str] = {}
+	variant_colours: dict[str, str] = {}
 	if item_codes:
 		for av in frappe.get_all(
 			"Item Variant Attribute",
-			filters={"parent": ["in", item_codes], "attribute": ["in", list(SIZE_ATTRIBUTES)]},
-			fields=["parent", "attribute_value"],
+			filters={"parent": ["in", item_codes], "attribute": ["in", list(SIZE_ATTRIBUTES) + ["Colour", "Color"]]},
+			fields=["parent", "attribute", "attribute_value"],
 		):
-			variant_sizes[av.parent] = _clean_str(av.attribute_value)
+			attr_name = _clean_str(av.attribute).lower()
+			if attr_name in ("colour", "color"):
+				variant_colours[av.parent] = _clean_str(av.attribute_value)
+			else:
+				variant_sizes[av.parent] = _clean_str(av.attribute_value)
 
 	size_order_map = _get_size_order_map()
 	fallback_taxes = _parse_item_wise_tax_fallback(doc)
@@ -556,15 +611,16 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 		uom = _clean_str(row.get("uom")) or _clean_str(it.get("stock_uom")) or "PCS"
 
 		style_key = tmpl_code or code
-		desc = (
-			_clean_str(tmpl.get("item_name"))
-			or _clean_str(tmpl.get("custom_article_number"))
+		article_code = (
+			_clean_str(tmpl.get("custom_article_number"))
+			or tmpl_code
 			or _clean_str(it.get("custom_article_number"))
-			or _clean_str(row.get("item_name"))
-			or style_key
+			or code
 		)
+		colour = variant_colours.get(code, "")
+		desc = f"{article_code} {colour}".strip() if colour else article_code
 
-		row_key = (style_key, hsn, uom, flt(gross_rate, 2), flt(td_pct, 2), flt(gst_pct, 2))
+		row_key = (style_key, colour, hsn, uom, flt(gross_rate, 2), flt(td_pct, 2), flt(gst_pct, 2))
 		if row_key not in grouped_rows[heading]:
 			grouped_rows[heading][row_key] = {
 				"description": desc,
@@ -671,8 +727,8 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 	total_net_amount = flt(doc.get("rounded_total") if use_rounded else doc.get("grand_total"), 2)
 
 	currency = _clean_str(doc.get("currency")) or "INR"
-	words_raw = _clean_str(money_in_words(total_net_amount, currency))
-	tax_words_raw = _clean_str(money_in_words(total_tax, currency)) if total_tax else "ZERO ONLY."
+	words_raw = _format_money_in_words(total_net_amount, currency)
+	tax_words_raw = _format_money_in_words(total_tax, currency) if total_tax else "Rupees Zero Only."
 
 	gst_summary = []
 	for rate_pct in sorted(gst_summary_map.keys()):
