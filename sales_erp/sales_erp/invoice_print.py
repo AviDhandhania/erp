@@ -96,7 +96,7 @@ def _get_company_info(doc) -> dict[str, str]:
 	company_name = _clean_str(doc.get("company"))
 	co_meta = frappe.get_meta("Company")
 	fields = ["company_name", "gstin", "company_logo", "phone_no", "email", "registration_details"]
-	for f in ("cin", "custom_cin"):
+	for f in ("cin", "custom_cin", "custom_authorised_signature"):
 		if co_meta.has_field(f):
 			fields.append(f)
 	co = frappe.db.get_value("Company", company_name, fields, as_dict=True) or {}
@@ -122,6 +122,7 @@ def _get_company_info(doc) -> dict[str, str]:
 	if not logo and doc.get("letter_head"):
 		logo = _clean_str(frappe.db.get_value("Letter Head", doc.get("letter_head"), "image"))
 	logo = _resolve_logo_data_uri(logo)
+	auth_signature = _resolve_logo_data_uri(_clean_str(co.get("custom_authorised_signature")))
 
 	city = _clean_str(addr.get("city")).upper() or "GURUGRAM"
 	return {
@@ -129,6 +130,7 @@ def _get_company_info(doc) -> dict[str, str]:
 		"gstin": _clean_str(doc.get("company_gstin")) or _clean_str(co.get("gstin")) or _clean_str(addr.get("gstin")),
 		"cin": _extract_cin(co),
 		"logo": logo,
+		"auth_signature": auth_signature,
 		"regd_address": _format_company_address_single_line(addr),
 		"email": _clean_str(co.get("email")) or _clean_str(addr.get("email_id")),
 		"phone": _clean_str(co.get("phone_no")) or _clean_str(addr.get("phone")),

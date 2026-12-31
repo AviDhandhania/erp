@@ -259,6 +259,13 @@ def after_install():
                     "insert_after": "pan",
                     "description": "Corporate Identification Number (CIN) printed on GST Tax Invoices.",
                 },
+                {
+                    "fieldname": "custom_authorised_signature",
+                    "label": "Authorised Signatory Signature",
+                    "fieldtype": "Attach Image",
+                    "insert_after": "custom_cin",
+                    "description": "Signature image printed above Authorised Signatory on GST Tax Invoices.",
+                },
             ],
             "Item": [
                 {
