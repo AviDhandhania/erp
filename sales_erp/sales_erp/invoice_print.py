@@ -166,6 +166,41 @@ def _get_party_block(doc, address_name: str, gstin_fallback: str = "") -> dict[s
 	gstin = _clean_str(gstin_fallback) or _clean_str(addr.get("gstin"))
 	contact = _clean_str(doc.get("contact_display"))
 	phone = _clean_str(addr.get("phone")) or _clean_str(doc.get("contact_mobile")) or _clean_str(doc.get("contact_phone"))
+
+	if (not contact or not phone) and doc.get("customer"):
+		contact_name = _clean_str(doc.get("contact_person"))
+		if not contact_name:
+			linked_contacts = frappe.get_all(
+				"Dynamic Link",
+				filters={"parenttype": "Contact", "link_doctype": "Customer", "link_name": doc.get("customer")},
+				pluck="parent",
+			)
+			if linked_contacts:
+				c_rows = frappe.get_all(
+					"Contact",
+					filters={"name": ["in", linked_contacts]},
+					fields=["name", "full_name", "first_name", "last_name", "mobile_no", "phone", "is_primary_contact"],
+					order_by="is_primary_contact desc, creation asc",
+					limit=1,
+				)
+				if c_rows:
+					c_doc = c_rows[0]
+					contact = contact or _clean_str(c_doc.get("full_name")) or " ".join(
+						p for p in (_clean_str(c_doc.get("first_name")), _clean_str(c_doc.get("last_name"))) if p
+					)
+					phone = phone or _clean_str(c_doc.get("mobile_no")) or _clean_str(c_doc.get("phone"))
+		elif contact_name:
+			c_doc = frappe.db.get_value(
+				"Contact",
+				contact_name,
+				["full_name", "first_name", "last_name", "mobile_no", "phone"],
+				as_dict=True,
+			) or {}
+			contact = contact or _clean_str(c_doc.get("full_name")) or " ".join(
+				p for p in (_clean_str(c_doc.get("first_name")), _clean_str(c_doc.get("last_name"))) if p
+			)
+			phone = phone or _clean_str(c_doc.get("mobile_no")) or _clean_str(c_doc.get("phone"))
+
 	cin = ""
 	if doc.get("customer") and frappe.get_meta("Customer").has_field("custom_cin"):
 		cin = _clean_str(frappe.db.get_value("Customer", doc.get("customer"), "custom_cin"))
