@@ -1,91 +1,121 @@
-"""Helpers for rendering the STYLE STATEMENT-style GST Sales Invoice Print Format."""
+"""Print format data helpers for Sales Invoice (Clothing GST Tax Invoice)."""
 
 from __future__ import annotations
 
+import base64
+import io
 import json
+import re
 from collections import defaultdict
 from typing import Any
 
 import frappe
-from frappe.utils import flt, formatdate, money_in_words
+from frappe.utils import flt, format_datetime, formatdate, money_in_words
 
 
 def _clean_str(val: Any) -> str:
 	return str(val or "").strip()
 
 
-def _format_address_lines(addr: dict[str, Any] | None) -> tuple[str, str]:
-	"""Return (street_address, city_state_pin) from an Address dict."""
+def _extract_cin(company_doc: dict[str, Any]) -> str:
+	cin = _clean_str(company_doc.get("cin"))
+	if cin:
+		return cin
+	reg = _clean_str(company_doc.get("registration_details"))
+	m = re.search(r"\b([LU]\d{5}[A-Z]{2}\d{4}[A-Z]{3}\d{6})\b", reg)
+	return m.group(1) if m else ""
+
+
+def _format_party_address(addr: dict[str, Any]) -> tuple[str, str]:
+	"""Return (multi-line street+city+state+code string, 'CITY, STATE' string)."""
 	if not addr:
 		return "", ""
-	street_parts = [_clean_str(addr.get("address_line1")), _clean_str(addr.get("address_line2"))]
-	street = ", ".join(p for p in street_parts if p)
-	city = _clean_str(addr.get("city"))
-	state = _clean_str(addr.get("state"))
+	lines = []
+	for k in ("address_line1", "address_line2"):
+		v = _clean_str(addr.get(k))
+		if v:
+			lines.append(v.upper())
+
+	city = _clean_str(addr.get("city")).upper()
 	pincode = _clean_str(addr.get("pincode"))
-	loc_parts = [p for p in (city, state, pincode) if p]
-	return street, ", ".join(loc_parts)
+	state = _clean_str(addr.get("gst_state") or addr.get("state")).upper()
+	state_code = _clean_str(addr.get("gst_state_number"))
+
+	city_pin = f"{city} - {pincode}" if (city and pincode) else (city or pincode)
+	last_parts = [p for p in (city_pin, state) if p]
+	last_line = ", ".join(last_parts)
+	if state_code:
+		last_line = f"{last_line} [STATE CODE : {state_code}]" if last_line else f"[STATE CODE : {state_code}]"
+	if last_line:
+		lines.append(last_line)
+
+	city_state = ", ".join(p for p in (city, state) if p)
+	return "\n".join(lines), city_state
 
 
-def _get_company_info(doc) -> dict[str, Any]:
-	"""Fetch dynamic company header and jurisdiction details."""
+def _format_company_address_single_line(addr: dict[str, Any]) -> str:
+	if not addr:
+		return ""
+	parts = [
+		_clean_str(addr.get("address_line1")),
+		_clean_str(addr.get("address_line2")),
+		_clean_str(addr.get("city")),
+	]
+	city_state_pin = ", ".join(p for p in parts if p)
+	state = _clean_str(addr.get("gst_state") or addr.get("state"))
+	pin = _clean_str(addr.get("pincode"))
+	tail = f"{state} - {pin}" if (state and pin) else (state or pin)
+	return ", ".join(p for p in (city_state_pin, tail) if p)
+
+
+def _get_company_info(doc) -> dict[str, str]:
 	company_name = _clean_str(doc.get("company"))
-	comp = frappe.db.get_value(
-		"Company",
-		company_name,
-		["company_name", "gstin", "phone_no", "email"],
-		as_dict=True,
-	) or {}
+	co_meta = frappe.get_meta("Company")
+	fields = ["company_name", "gstin", "company_logo", "phone_no", "email", "registration_details"]
+	if co_meta.has_field("cin"):
+		fields.append("cin")
+	co = frappe.db.get_value("Company", company_name, fields, as_dict=True) or {}
 
 	addr_name = _clean_str(doc.get("company_address"))
-	if not addr_name and company_name:
-		linked = frappe.get_all(
+	if not addr_name:
+		addr_name = frappe.db.get_value(
 			"Dynamic Link",
-			filters={"link_doctype": "Company", "link_name": company_name, "parenttype": "Address"},
-			pluck="parent",
-			limit=5,
-		)
-		if linked:
-			primary = frappe.get_all(
-				"Address",
-				filters={"name": ["in", linked], "is_primary_address": 1},
-				pluck="name",
-				limit=1,
-			)
-			addr_name = primary[0] if primary else linked[0]
+			{"link_doctype": "Company", "link_name": company_name, "parenttype": "Address"},
+			"parent",
+		) or ""
 
-	addr = frappe.db.get_value(
-		"Address",
-		addr_name,
-		["address_line1", "address_line2", "city", "state", "pincode", "gstin"],
-		as_dict=True,
-	) if addr_name else {}
-
-	street, city_state_pin = _format_address_lines(addr)
-	city = _clean_str((addr or {}).get("city"))
-	state = _clean_str((addr or {}).get("state"))
-	if city and state:
-		jurisdiction = f"{city.upper()} ({state.upper()})"
-	else:
-		jurisdiction = (city or state or "GURUGRAM (HARYANA)").upper()
-
-	gstin = _clean_str(doc.get("company_gstin")) or _clean_str(comp.get("gstin")) or _clean_str((addr or {}).get("gstin"))
-	return {
-		"company_name": _clean_str(comp.get("company_name")) or company_name,
-		"street": street,
-		"city_state_pin": city_state_pin,
-		"gstin": gstin,
-		"jurisdiction": jurisdiction,
-	}
-
-
-def _get_party_address_block(doc, addr_name: str, gstin_fallback: str = "") -> dict[str, str]:
-	"""Build receiver/consignee details from a linked Address and invoice contact fields."""
 	addr = {}
 	if addr_name:
 		addr = frappe.db.get_value(
 			"Address",
 			addr_name,
+			["address_line1", "address_line2", "city", "state", "gst_state", "pincode", "gstin", "phone", "email_id"],
+			as_dict=True,
+		) or {}
+
+	logo = _clean_str(co.get("company_logo"))
+	if not logo and doc.get("letter_head"):
+		logo = _clean_str(frappe.db.get_value("Letter Head", doc.get("letter_head"), "image"))
+
+	city = _clean_str(addr.get("city")).upper() or "GURUGRAM"
+	return {
+		"company_name": _clean_str(co.get("company_name")) or company_name,
+		"gstin": _clean_str(doc.get("company_gstin")) or _clean_str(co.get("gstin")) or _clean_str(addr.get("gstin")),
+		"cin": _extract_cin(co),
+		"logo": logo,
+		"regd_address": _format_company_address_single_line(addr),
+		"email": _clean_str(co.get("email")) or _clean_str(addr.get("email_id")),
+		"phone": _clean_str(co.get("phone_no")) or _clean_str(addr.get("phone")),
+		"jurisdiction": city,
+	}
+
+
+def _get_party_block(doc, address_name: str, gstin_fallback: str = "") -> dict[str, str]:
+	addr = {}
+	if address_name:
+		addr = frappe.db.get_value(
+			"Address",
+			address_name,
 			[
 				"address_title",
 				"address_line1",
@@ -102,30 +132,94 @@ def _get_party_address_block(doc, addr_name: str, gstin_fallback: str = "") -> d
 			as_dict=True,
 		) or {}
 
-	street, city_state_pin = _format_address_lines(addr)
-	full_address = ", ".join(p for p in (street, city_state_pin) if p)
+	formatted_addr, city_state = _format_party_address(addr)
 	gstin = _clean_str(gstin_fallback) or _clean_str(addr.get("gstin"))
-	state = _clean_str(addr.get("gst_state")) or _clean_str(addr.get("state"))
-	state_code = _clean_str(addr.get("gst_state_number"))
-	if not state_code and len(gstin) >= 2 and gstin[:2].isdigit():
-		state_code = gstin[:2]
-
+	contact = _clean_str(doc.get("contact_display"))
 	phone = _clean_str(addr.get("phone")) or _clean_str(doc.get("contact_mobile")) or _clean_str(doc.get("contact_phone"))
-	email = _clean_str(addr.get("email_id")) or _clean_str(doc.get("contact_email"))
 
 	return {
-		"name": _clean_str(doc.get("customer_name")) or _clean_str(doc.get("customer")),
-		"address": full_address,
+		"name": (_clean_str(doc.get("customer_name")) or _clean_str(doc.get("customer"))).upper(),
+		"address": formatted_addr,
+		"city_state": city_state,
+		"contact": contact.upper(),
 		"phone": phone,
-		"email": email,
 		"gstin": gstin,
-		"state": state,
-		"state_code": state_code,
 	}
 
 
+def _get_einvoice_info(doc) -> dict[str, Any]:
+	"""Auto-fetch e-Invoice fields when enabled/generated; gracefully return disabled when off."""
+	irn = _clean_str(doc.get("irn"))
+	log = None
+	if frappe.db.exists("DocType", "e-Invoice Log"):
+		filters = {"reference_doctype": "Sales Invoice", "reference_name": doc.get("name"), "is_cancelled": 0}
+		if doc.get("name"):
+			log = frappe.db.get_value(
+				"e-Invoice Log",
+				filters,
+				["irn", "acknowledgement_number", "acknowledged_on", "signed_qr_code"],
+				as_dict=True,
+			)
+
+	if not irn and log:
+		irn = _clean_str(log.get("irn"))
+
+	if not irn:
+		return {"enabled": False, "irn": "", "ack_no": "", "ack_date": "", "qr_data_uri": ""}
+
+	ack_no = _clean_str(log.get("acknowledgement_number")) if log else ""
+	ack_date = format_datetime(log.get("acknowledged_on"), "dd/MM/yyyy HH:mm:ss") if (log and log.get("acknowledged_on")) else ""
+	qr_raw = _clean_str(log.get("signed_qr_code")) if log else irn
+
+	qr_data_uri = ""
+	if qr_raw:
+		try:
+			import pyqrcode
+
+			buf = io.BytesIO()
+			pyqrcode.create(qr_raw).svg(buf, scale=2.2, quiet_zone=1)
+			b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+			qr_data_uri = f"data:image/svg+xml;base64,{b64}"
+		except Exception:
+			qr_data_uri = ""
+
+	return {
+		"enabled": True,
+		"irn": irn,
+		"ack_no": ack_no,
+		"ack_date": ack_date,
+		"qr_data_uri": qr_data_uri,
+	}
+
+
+def _get_company_banks(company_name: str) -> list[dict[str, str]]:
+	if not company_name or not frappe.db.exists("DocType", "Bank Account"):
+		return []
+	rows = frappe.get_all(
+		"Bank Account",
+		filters={"company": company_name, "is_company_account": 1, "disabled": 0},
+		fields=["name", "bank", "account_name", "bank_account_no", "branch_code", "iban"],
+		order_by="is_default desc, creation asc",
+		limit=4,
+	)
+	out = []
+	for idx, r in enumerate(rows, start=1):
+		bank_name = _clean_str(r.get("bank")) or _clean_str(r.get("account_name"))
+		branch_code = _clean_str(r.get("branch_code"))
+		ifsc = branch_code if len(branch_code) >= 8 else ""
+		short_branch = branch_code[-4:] if len(branch_code) >= 4 else branch_code
+		out.append({
+			"s_no": idx,
+			"bank_name": bank_name,
+			"branch_code": short_branch,
+			"branch_address": "",
+			"ifsc": ifsc or _clean_str(r.get("iban")),
+			"account_no": _clean_str(r.get("bank_account_no")),
+		})
+	return out
+
+
 def _get_size_order_map() -> dict[str, int]:
-	"""Return {size_value: idx} from Item Attribute 'Size' for deterministic size sorting."""
 	if not frappe.db.exists("Item Attribute", "Size"):
 		return {}
 	rows = frappe.get_all(
@@ -137,9 +231,31 @@ def _get_size_order_map() -> dict[str, int]:
 	return {r.attribute_value: int(r.idx) for r in rows}
 
 
+def _get_all_sizes_for_item_group(item_group: str) -> set[str]:
+	"""Discover ALL Size attribute values defined in ERPNext for items/variants in this Item Group."""
+	if not item_group:
+		return set()
+	# Templates or standalone items in this item_group
+	group_items = frappe.get_all("Item", filters={"item_group": item_group}, pluck="name")
+	if not group_items:
+		return set()
+	# Also include all variants whose variant_of is in group_items
+	variant_items = frappe.get_all("Item", filters={"variant_of": ["in", group_items]}, pluck="name")
+	all_codes = list(set(group_items) | set(variant_items))
+	if not all_codes:
+		return set()
+	sizes = frappe.get_all(
+		"Item Variant Attribute",
+		filters={"parent": ["in", all_codes], "attribute": "Size"},
+		pluck="attribute_value",
+	)
+	return {_clean_str(s) for s in sizes if _clean_str(s)}
+
+
 def _parse_item_wise_tax_fallback(doc) -> dict[str, dict[str, float]]:
-	"""Fallback tax lookup from doc.taxes.item_wise_tax_detail when row tax fields are zero."""
-	by_item: dict[str, dict[str, float]] = defaultdict(lambda: {"cgst_rate": 0.0, "cgst_amt": 0.0, "sgst_rate": 0.0, "sgst_amt": 0.0, "igst_rate": 0.0, "igst_amt": 0.0})
+	by_item: dict[str, dict[str, float]] = defaultdict(
+		lambda: {"cgst_rate": 0.0, "cgst_amt": 0.0, "sgst_rate": 0.0, "sgst_amt": 0.0, "igst_rate": 0.0, "igst_amt": 0.0}
+	)
 	for tax in doc.get("taxes") or []:
 		raw_detail = tax.get("item_wise_tax_detail")
 		if not raw_detail:
@@ -169,7 +285,6 @@ def _parse_item_wise_tax_fallback(doc) -> dict[str, dict[str, float]]:
 
 
 def _classify_tax_totals(doc) -> tuple[float, float, float]:
-	"""Return (total_cgst, total_sgst, total_igst) directly from doc.taxes."""
 	cgst = sgst = igst = 0.0
 	for tax in doc.get("taxes") or []:
 		amt = flt(tax.get("tax_amount"))
@@ -185,13 +300,19 @@ def _classify_tax_totals(doc) -> tuple[float, float, float]:
 
 
 def get_style_statement_invoice_data(doc) -> dict[str, Any]:
-	"""Build complete structured context for the STYLE STATEMENT GST Invoice Print Format."""
+	"""Build structured context for the Clothing GST Tax Invoice Print Format."""
 	company = _get_company_info(doc)
 	bill_addr = _clean_str(doc.get("customer_address"))
 	ship_addr = _clean_str(doc.get("shipping_address_name")) or bill_addr
 
-	receiver = _get_party_address_block(doc, bill_addr, _clean_str(doc.get("billing_address_gstin")))
-	consignee = _get_party_address_block(doc, ship_addr, _clean_str(doc.get("billing_address_gstin")) if ship_addr == bill_addr else "")
+	receiver = _get_party_block(doc, bill_addr, _clean_str(doc.get("billing_address_gstin")))
+	consignee = _get_party_block(
+		doc,
+		ship_addr,
+		_clean_str(doc.get("billing_address_gstin")) if ship_addr == bill_addr else "",
+	)
+	einvoice = _get_einvoice_info(doc)
+	banks = _get_company_banks(_clean_str(doc.get("company")))
 
 	items = list(doc.get("items") or [])
 	item_codes = list({r.item_code for r in items if r.get("item_code")})
@@ -201,7 +322,7 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 		f for f in (
 			"custom_article_number",
 			"custom_clothing_product_type",
-			"custom_clothing_fabric_weave_dnm",
+			"custom_clothing_fabric",
 			"gst_hsn_code",
 		)
 		if item_meta.has_field(f)
@@ -213,7 +334,7 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 		for row in frappe.get_all(
 			"Item",
 			filters={"name": ["in", item_codes]},
-			fields=["name", "item_name", "item_group", "variant_of"] + optional_item_fields,
+			fields=["name", "item_name", "item_group", "variant_of", "stock_uom"] + optional_item_fields,
 		):
 			item_docs[row.name] = row
 			if row.variant_of:
@@ -224,7 +345,7 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 		for row in frappe.get_all(
 			"Item",
 			filters={"name": ["in", list(template_codes)]},
-			fields=["name", "item_name", "item_group"] + optional_item_fields,
+			fields=["name", "item_name", "item_group", "stock_uom"] + optional_item_fields,
 		):
 			template_docs[row.name] = row
 
@@ -240,14 +361,20 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 	size_order_map = _get_size_order_map()
 	fallback_taxes = _parse_item_wise_tax_fallback(doc)
 
-	discovered_sizes: set[str] = set()
+	# Group strictly by Item Group so all Denim come together, all Shirts come together, etc.
 	grouped_rows: dict[str, dict[tuple, dict[str, Any]]] = {}
+	group_raw_names: dict[str, str] = {}
 	group_order: list[str] = []
 
-	gst_summary_map: dict[float, dict[str, float]] = defaultdict(lambda: {"taxable": 0.0, "cgst": 0.0, "sgst": 0.0, "igst": 0.0})
-	hsn_summary_map: dict[tuple[str, float], dict[str, float]] = defaultdict(lambda: {"qty": 0.0, "taxable": 0.0, "cgst": 0.0, "sgst": 0.0, "igst": 0.0})
+	gst_summary_map: dict[float, dict[str, float]] = defaultdict(
+		lambda: {"taxable": 0.0, "cgst_rate": 0.0, "cgst": 0.0, "sgst_rate": 0.0, "sgst": 0.0, "igst_rate": 0.0, "igst": 0.0}
+	)
+	hsn_summary_map: dict[tuple[str, float], dict[str, float]] = defaultdict(
+		lambda: {"qty": 0.0, "taxable": 0.0, "cgst": 0.0, "sgst": 0.0, "igst": 0.0}
+	)
 
 	total_gross_amount = 0.0
+	discovered_sizes: set[str] = set()
 
 	for row in items:
 		code = _clean_str(row.get("item_code"))
@@ -257,16 +384,17 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 		tmpl_code = _clean_str(it.get("variant_of"))
 		tmpl = template_docs.get(tmpl_code, {}) if tmpl_code else {}
 
-		# Group heading from item classification (never hardcoded)
-		heading = (
+		raw_group = (
 			_clean_str(tmpl.get("item_group"))
 			or _clean_str(it.get("item_group"))
 			or _clean_str(row.get("item_group"))
 			or "PRODUCTS"
-		).upper()
+		)
+		heading = raw_group.upper()
 
 		if heading not in grouped_rows:
 			grouped_rows[heading] = {}
+			group_raw_names[heading] = raw_group
 			group_order.append(heading)
 
 		size_val = variant_sizes.get(code, "")
@@ -274,23 +402,16 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 			discovered_sizes.add(size_val)
 
 		qty = flt(row.get("qty"))
-		# Support both line-level trade discount (price_list_rate -> rate) and header-level SIS/additional discount (amount -> net_amount)
 		line_disc_pct = flt(row.get("discount_percentage"))
 		price_list_rate = flt(row.get("price_list_rate"))
 		rate_val = flt(row.get("rate"))
-		if line_disc_pct > 0 and price_list_rate > 0:
-			gross_rate = price_list_rate
-		else:
-			gross_rate = rate_val or price_list_rate
+		gross_rate = price_list_rate if (line_disc_pct > 0 and price_list_rate > 0) else (rate_val or price_list_rate)
 
 		gross_amt = flt(qty * gross_rate, 2)
 		net_amt = flt(row.get("net_amount") if row.get("net_amount") is not None else row.get("amount"), 2)
 		total_gross_amount += gross_amt
 
-		if gross_amt > 0:
-			td_pct = flt((gross_amt - net_amt) / gross_amt * 100.0, 2)
-		else:
-			td_pct = flt(line_disc_pct, 2)
+		td_pct = flt((gross_amt - net_amt) / gross_amt * 100.0, 2) if gross_amt > 0 else flt(line_disc_pct, 2)
 
 		cgst_rate = flt(row.get("cgst_rate"))
 		sgst_rate = flt(row.get("sgst_rate"))
@@ -310,6 +431,7 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 
 		gst_pct = flt(igst_rate if igst_rate > 0 else (cgst_rate + sgst_rate), 2)
 		hsn = _clean_str(row.get("gst_hsn_code")) or _clean_str(it.get("gst_hsn_code")) or _clean_str(tmpl.get("gst_hsn_code"))
+		uom = _clean_str(row.get("uom")) or _clean_str(it.get("stock_uom")) or "PCS"
 
 		style_key = tmpl_code or code
 		desc = (
@@ -320,11 +442,12 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 			or style_key
 		)
 
-		row_key = (style_key, hsn, flt(gross_rate, 2), flt(td_pct, 2), flt(gst_pct, 2))
+		row_key = (style_key, hsn, uom, flt(gross_rate, 2), flt(td_pct, 2), flt(gst_pct, 2))
 		if row_key not in grouped_rows[heading]:
 			grouped_rows[heading][row_key] = {
 				"description": desc,
 				"hsn_code": hsn,
+				"uom": uom.upper(),
 				"sizes": defaultdict(float),
 				"total_qty": 0.0,
 				"rate": gross_rate,
@@ -341,8 +464,13 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 		entry["gross_amount"] = flt(entry["gross_amount"] + gross_amt, 2)
 		entry["net_amount"] = flt(entry["net_amount"] + net_amt, 2)
 
-		# GST & HSN summaries
 		gst_summary_map[gst_pct]["taxable"] += net_amt
+		if cgst_rate:
+			gst_summary_map[gst_pct]["cgst_rate"] = cgst_rate
+		if sgst_rate:
+			gst_summary_map[gst_pct]["sgst_rate"] = sgst_rate
+		if igst_rate:
+			gst_summary_map[gst_pct]["igst_rate"] = igst_rate
 		gst_summary_map[gst_pct]["cgst"] += cgst_amt
 		gst_summary_map[gst_pct]["sgst"] += sgst_amt
 		gst_summary_map[gst_pct]["igst"] += igst_amt
@@ -354,7 +482,6 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 		hsn_summary_map[hsn_key]["sgst"] += sgst_amt
 		hsn_summary_map[hsn_key]["igst"] += igst_amt
 
-	# Sort sizes using Item Attribute order, then numeric/alpha fallback
 	def _size_sort_key(s: str) -> tuple[int, int, str]:
 		if s in size_order_map:
 			return (0, size_order_map[s], s)
@@ -364,20 +491,20 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 
 	sizes = sorted(discovered_sizes, key=_size_sort_key)
 
-	# Build final group structures with continuous S. No. across the entire invoice
 	groups: list[dict[str, Any]] = []
-	grand_size_totals: dict[str, float] = {s: 0.0 for s in sizes}
+	grand_size_totals: dict[str, float] = defaultdict(float)
 	grand_qty = 0.0
 	grand_net_amt = 0.0
 	seq_no = 1
 
 	for heading in group_order:
-		grp_discovered_sizes: set[str] = set()
+		# Include ALL sizes defined in ERPNext for this Item Group (even if not ordered on this invoice)
+		grp_sizes_set = _get_all_sizes_for_item_group(group_raw_names[heading])
 		for entry in grouped_rows[heading].values():
 			for s, q in entry["sizes"].items():
 				if q:
-					grp_discovered_sizes.add(s)
-		grp_sizes = sorted(grp_discovered_sizes, key=_size_sort_key)
+					grp_sizes_set.add(s)
+		grp_sizes = sorted(grp_sizes_set, key=_size_sort_key)
 
 		rows_out = []
 		grp_size_totals: dict[str, float] = {s: 0.0 for s in grp_sizes}
@@ -409,28 +536,33 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 			"net_amount": grp_net,
 		})
 
-	# Financial summary reconciled to ERPNext Sales Invoice totals
 	total_taxable = flt(doc.get("net_total"), 2)
 	total_gross_amount = flt(total_gross_amount, 2)
 	total_discount = flt(total_gross_amount - total_taxable, 2)
 	total_cgst, total_sgst, total_igst = _classify_tax_totals(doc)
+	total_tax = flt(total_cgst + total_sgst + total_igst, 2)
 	round_off = flt(doc.get("rounding_adjustment"), 2)
 	use_rounded = bool(doc.get("rounded_total") and not doc.get("disable_rounded_total"))
 	total_net_amount = flt(doc.get("rounded_total") if use_rounded else doc.get("grand_total"), 2)
 
 	currency = _clean_str(doc.get("currency")) or "INR"
 	words_raw = _clean_str(money_in_words(total_net_amount, currency))
-	words_upper = words_raw.upper()
+	tax_words_raw = _clean_str(money_in_words(total_tax, currency)) if total_tax else "ZERO ONLY."
 
 	gst_summary = []
 	for rate_pct in sorted(gst_summary_map.keys()):
 		v = gst_summary_map[rate_pct]
+		row_total_tax = flt(v["cgst"] + v["sgst"] + v["igst"], 2)
 		gst_summary.append({
 			"gst_pct": rate_pct,
 			"taxable": flt(v["taxable"], 2),
+			"cgst_rate": flt(v["cgst_rate"], 2),
 			"cgst": flt(v["cgst"], 2),
+			"sgst_rate": flt(v["sgst_rate"], 2),
 			"sgst": flt(v["sgst"], 2),
+			"igst_rate": flt(v["igst_rate"], 2),
 			"igst": flt(v["igst"], 2),
+			"total_tax": row_total_tax,
 		})
 
 	hsn_summary = []
@@ -438,7 +570,7 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 		v = hsn_summary_map[(hsn_code, rate_pct)]
 		hsn_summary.append({
 			"hsn_code": hsn_code,
-			"qty": v["qty"],
+			"qty": flt(v["qty"]),
 			"gst_pct": rate_pct,
 			"taxable": flt(v["taxable"], 2),
 			"cgst": flt(v["cgst"], 2),
@@ -446,17 +578,34 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 			"igst": flt(v["igst"], 2),
 		})
 
+	place_of_supply = _clean_str(doc.get("place_of_supply")) or receiver["city_state"]
+	place_of_delivery = consignee["city_state"] or place_of_supply
+
 	return {
 		"company": company,
 		"invoice_no": _clean_str(doc.get("name")),
-		"invoice_date": formatdate(doc.get("posting_date"), "dd/MM/yy") if doc.get("posting_date") else "",
+		"invoice_date": formatdate(doc.get("posting_date"), "dd/MM/yyyy") if doc.get("posting_date") else "",
+		"po_no": _clean_str(doc.get("po_no")),
+		"po_date": formatdate(doc.get("po_date"), "dd/MM/yyyy") if doc.get("po_date") else "",
+		"reverse_charge": "Yes" if doc.get("is_reverse_charge") else "No",
+		"dispatch": {
+			"ewb_no": _clean_str(doc.get("ewaybill")),
+			"transport_mode": _clean_str(doc.get("mode_of_transport")),
+			"transporter": _clean_str(doc.get("transporter_name")) or _clean_str(doc.get("transporter")),
+			"transporter_id": _clean_str(doc.get("gst_transporter_id")),
+			"vehicle_no": _clean_str(doc.get("vehicle_no")),
+			"distance": _clean_str(doc.get("distance")),
+		},
+		"einvoice": einvoice,
 		"receiver": receiver,
 		"consignee": consignee,
+		"place_of_supply": place_of_supply.upper(),
+		"place_of_delivery": place_of_delivery.upper(),
 		"sizes": sizes,
 		"same_sizes": len({tuple(g["sizes"]) for g in groups}) <= 1,
 		"groups": groups,
 		"grand_totals": {
-			"size_totals": grand_size_totals,
+			"size_totals": dict(grand_size_totals),
 			"total_qty": grand_qty,
 			"gross_amount": total_gross_amount,
 			"net_amount": total_taxable,
@@ -468,10 +617,13 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 			"cgst": total_cgst,
 			"sgst": total_sgst,
 			"igst": total_igst,
+			"total_tax": total_tax,
 			"round_off": round_off,
 			"net_amount": total_net_amount,
-			"amount_in_words": words_upper,
+			"amount_in_words": words_raw,
+			"tax_amount_in_words": tax_words_raw,
 		},
 		"gst_summary": gst_summary,
 		"hsn_summary": hsn_summary,
+		"banks": banks,
 	}
