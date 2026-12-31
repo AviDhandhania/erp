@@ -162,6 +162,9 @@ def _get_party_block(doc, address_name: str, gstin_fallback: str = "") -> dict[s
 	gstin = _clean_str(gstin_fallback) or _clean_str(addr.get("gstin"))
 	contact = _clean_str(doc.get("contact_display"))
 	phone = _clean_str(addr.get("phone")) or _clean_str(doc.get("contact_mobile")) or _clean_str(doc.get("contact_phone"))
+	cin = ""
+	if doc.get("customer") and frappe.get_meta("Customer").has_field("custom_cin"):
+		cin = _clean_str(frappe.db.get_value("Customer", doc.get("customer"), "custom_cin"))
 
 	return {
 		"name": (_clean_str(doc.get("customer_name")) or _clean_str(doc.get("customer"))).upper(),
@@ -170,6 +173,7 @@ def _get_party_block(doc, address_name: str, gstin_fallback: str = "") -> dict[s
 		"contact": contact.upper(),
 		"phone": phone,
 		"gstin": gstin,
+		"cin": cin,
 	}
 
 

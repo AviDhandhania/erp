@@ -287,6 +287,22 @@ def after_install():
                     "depends_on": "",
                     "description": "Discount percentage applied automatically on orders and invoices for this customer. SIS (Shop-in-Shop) customers fall back to Clothing Sales Settings if left at 0.",
                 },
+                {
+                    "fieldname": "custom_cin",
+                    "label": "CIN",
+                    "fieldtype": "Data",
+                    "insert_after": "pan",
+                    "description": "Corporate Identification Number (CIN) of the customer.",
+                },
+            ],
+            "Supplier": [
+                {
+                    "fieldname": "custom_cin",
+                    "label": "CIN",
+                    "fieldtype": "Data",
+                    "insert_after": "pan",
+                    "description": "Corporate Identification Number (CIN) of the supplier.",
+                },
             ],
             "Sales Order": [
                 {
