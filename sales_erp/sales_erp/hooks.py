@@ -130,3 +130,9 @@ permission_query_conditions = {
 	"Retailer Assignment History": "sales_erp.security.retailer_assignment_history_conditions",
 	"User": "sales_erp.security.user_query_conditions",
 }
+
+jinja = {
+	"methods": [
+		"sales_erp.invoice_print.get_style_statement_invoice_data",
+	]
+}

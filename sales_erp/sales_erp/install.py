@@ -232,6 +232,19 @@ def ensure_sales_erp_sidebar():
         frappe.modules.import_file.import_file_by_path(sidebar_file, force=True, ignore_version=True)
 
 
+def ensure_style_statement_print_format():
+    """Import the STYLE STATEMENT GST Invoice Print Format and ensure it is available on Sales Invoice."""
+    pf_file = os.path.join(
+        os.path.dirname(__file__),
+        "sales_erp",
+        "print_format",
+        "style_statement_gst_invoice",
+        "style_statement_gst_invoice.json",
+    )
+    if os.path.exists(pf_file):
+        frappe.modules.import_file.import_file_by_path(pf_file, force=True, ignore_version=True)
+
+
 def after_install():
     ensure_module_app_mapped()
     ensure_retailer_defaults()
@@ -362,6 +375,7 @@ def after_install():
     remove_legacy_roles()
     migrate_existing_assignments()
     ensure_sales_erp_sidebar()
+    ensure_style_statement_print_format()
     frappe.clear_cache()
 
 
@@ -461,5 +475,6 @@ def after_migrate():
     ensure_module_app_mapped()
     after_install()
     ensure_sales_erp_sidebar()
+    ensure_style_statement_print_format()
     ensure_sales_operational_permissions_and_filters()
     grant_admin_privileges_to_business_admin()
