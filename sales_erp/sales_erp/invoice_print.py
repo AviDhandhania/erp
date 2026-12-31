@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import io
 import json
+import os
 import re
 from collections import defaultdict
 from typing import Any
@@ -68,6 +69,29 @@ def _format_company_address_single_line(addr: dict[str, Any]) -> str:
 	return ", ".join(p for p in (city_state_pin, tail) if p)
 
 
+def _resolve_logo_data_uri(logo_path: str) -> str:
+	"""Convert local /files/ or /private/files/ logo path to a data URI so PDF renderers always load it."""
+	if not logo_path:
+		return ""
+	if logo_path.startswith(("data:", "http://", "https://")):
+		return logo_path
+	rel = logo_path.lstrip("/")
+	site_file = frappe.get_site_path(rel)
+	if not os.path.isfile(site_file):
+		return logo_path
+	ext = site_file.rsplit(".", 1)[-1].lower()
+	mime = {
+		"png": "image/png",
+		"jpg": "image/jpeg",
+		"jpeg": "image/jpeg",
+		"webp": "image/webp",
+		"svg": "image/svg+xml",
+	}.get(ext, "image/png")
+	with open(site_file, "rb") as f:
+		b64 = base64.b64encode(f.read()).decode("ascii")
+	return f"data:{mime};base64,{b64}"
+
+
 def _get_company_info(doc) -> dict[str, str]:
 	company_name = _clean_str(doc.get("company"))
 	co_meta = frappe.get_meta("Company")
@@ -96,6 +120,7 @@ def _get_company_info(doc) -> dict[str, str]:
 	logo = _clean_str(co.get("company_logo"))
 	if not logo and doc.get("letter_head"):
 		logo = _clean_str(frappe.db.get_value("Letter Head", doc.get("letter_head"), "image"))
+	logo = _resolve_logo_data_uri(logo)
 
 	city = _clean_str(addr.get("city")).upper() or "GURUGRAM"
 	return {
@@ -219,16 +244,22 @@ def _get_company_banks(company_name: str) -> list[dict[str, str]]:
 	return out
 
 
+SIZE_ATTRIBUTES = ("Size", "PANT SIZE", "Shirt Size")
+
+
 def _get_size_order_map() -> dict[str, int]:
-	if not frappe.db.exists("Item Attribute", "Size"):
-		return {}
 	rows = frappe.get_all(
 		"Item Attribute Value",
-		filters={"parent": "Size"},
+		filters={"parent": ["in", list(SIZE_ATTRIBUTES)]},
 		fields=["attribute_value", "idx"],
 		order_by="idx asc",
 	)
-	return {r.attribute_value: int(r.idx) for r in rows}
+	out: dict[str, int] = {}
+	for r in rows:
+		val = _clean_str(r.attribute_value)
+		if val and val not in out:
+			out[val] = int(r.idx)
+	return out
 
 
 def _get_all_sizes_for_item_group(item_group: str) -> set[str]:
@@ -246,7 +277,7 @@ def _get_all_sizes_for_item_group(item_group: str) -> set[str]:
 		return set()
 	sizes = frappe.get_all(
 		"Item Variant Attribute",
-		filters={"parent": ["in", all_codes], "attribute": "Size"},
+		filters={"parent": ["in", all_codes], "attribute": ["in", list(SIZE_ATTRIBUTES)]},
 		pluck="attribute_value",
 	)
 	return {_clean_str(s) for s in sizes if _clean_str(s)}
@@ -353,7 +384,7 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 	if item_codes:
 		for av in frappe.get_all(
 			"Item Variant Attribute",
-			filters={"parent": ["in", item_codes], "attribute": "Size"},
+			filters={"parent": ["in", item_codes], "attribute": ["in", list(SIZE_ATTRIBUTES)]},
 			fields=["parent", "attribute_value"],
 		):
 			variant_sizes[av.parent] = _clean_str(av.attribute_value)
