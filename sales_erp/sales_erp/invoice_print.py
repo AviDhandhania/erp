@@ -226,13 +226,39 @@ def _get_einvoice_info(doc) -> dict[str, Any]:
 	}
 
 
+def _get_bank_branch_address(bank_account_name: str, bank_name: str) -> str:
+	for dt, dn in (("Bank Account", bank_account_name), ("Bank", bank_name)):
+		if not dn:
+			continue
+		addr_name = frappe.db.get_value(
+			"Dynamic Link",
+			{"link_doctype": dt, "link_name": dn, "parenttype": "Address"},
+			"parent",
+		)
+		if addr_name:
+			addr = frappe.db.get_value(
+				"Address",
+				addr_name,
+				["address_line1", "address_line2", "city", "state", "gst_state", "pincode"],
+				as_dict=True,
+			) or {}
+			formatted = _format_company_address_single_line(addr)
+			if formatted:
+				return formatted
+	return ""
+
+
 def _get_company_banks(company_name: str) -> list[dict[str, str]]:
 	if not company_name or not frappe.db.exists("DocType", "Bank Account"):
 		return []
+	ba_meta = frappe.get_meta("Bank Account")
+	fields = ["name", "bank", "account_name", "bank_account_no", "branch_code", "iban"]
+	if ba_meta.has_field("custom_ifsc_code"):
+		fields.append("custom_ifsc_code")
 	rows = frappe.get_all(
 		"Bank Account",
 		filters={"company": company_name, "is_company_account": 1, "disabled": 0},
-		fields=["name", "bank", "account_name", "bank_account_no", "branch_code", "iban"],
+		fields=fields,
 		order_by="is_default desc, creation asc",
 		limit=4,
 	)
@@ -240,14 +266,16 @@ def _get_company_banks(company_name: str) -> list[dict[str, str]]:
 	for idx, r in enumerate(rows, start=1):
 		bank_name = _clean_str(r.get("bank")) or _clean_str(r.get("account_name"))
 		branch_code = _clean_str(r.get("branch_code"))
-		ifsc = branch_code if len(branch_code) >= 8 else ""
-		short_branch = branch_code[-4:] if len(branch_code) >= 4 else branch_code
+		ifsc = _clean_str(r.get("custom_ifsc_code")) or _clean_str(r.get("iban"))
+		if not ifsc and len(branch_code) >= 8:
+			ifsc = branch_code
+		branch_addr = _get_bank_branch_address(_clean_str(r.get("name")), _clean_str(r.get("bank")))
 		out.append({
 			"s_no": idx,
 			"bank_name": bank_name,
-			"branch_code": short_branch,
-			"branch_address": "",
-			"ifsc": ifsc or _clean_str(r.get("iban")),
+			"branch_code": branch_code,
+			"branch_address": branch_addr,
+			"ifsc": ifsc,
 			"account_no": _clean_str(r.get("bank_account_no")),
 		})
 	return out

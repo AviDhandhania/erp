@@ -267,6 +267,15 @@ def after_install():
                     "description": "Signature image printed above Authorised Signatory on GST Tax Invoices.",
                 },
             ],
+            "Bank Account": [
+                {
+                    "fieldname": "custom_ifsc_code",
+                    "label": "IFSC Code",
+                    "fieldtype": "Data",
+                    "insert_after": "branch_code",
+                    "description": "RTGS/NEFT IFSC Code printed on GST Tax Invoices.",
+                },
+            ],
             "Item": [
                 {
                     "fieldname": "custom_clothing_product_images",
