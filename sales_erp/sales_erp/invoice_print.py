@@ -108,15 +108,16 @@ def _format_company_address_single_line(addr: dict[str, Any]) -> str:
 	if not addr:
 		return ""
 	parts = [
-		_clean_str(addr.get("address_line1")),
-		_clean_str(addr.get("address_line2")),
-		_clean_str(addr.get("city")),
+		_clean_str(addr.get("address_line1")).strip(" ,"),
+		_clean_str(addr.get("address_line2")).strip(" ,"),
+		_clean_str(addr.get("city")).strip(" ,"),
 	]
 	city_state_pin = ", ".join(p for p in parts if p)
-	state = _clean_str(addr.get("gst_state") or addr.get("state"))
-	pin = _clean_str(addr.get("pincode"))
+	state = _clean_str(addr.get("gst_state") or addr.get("state")).strip(" ,")
+	pin = _clean_str(addr.get("pincode")).strip(" ,")
 	tail = f"{state} - {pin}" if (state and pin) else (state or pin)
-	return ", ".join(p for p in (city_state_pin, tail) if p)
+	joined = ", ".join(p for p in (city_state_pin, tail) if p)
+	return re.sub(r"\s*,\s*,+", ", ", joined)
 
 
 def _resolve_logo_data_uri(logo_path: str) -> str:
