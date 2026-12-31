@@ -178,6 +178,7 @@ def _get_company_info(doc) -> dict[str, str]:
 	auth_signature = _resolve_logo_data_uri(_clean_str(co.get("custom_authorised_signature")))
 
 	city = _clean_str(addr.get("city")).upper() or "GURUGRAM"
+
 	return {
 		"company_name": _clean_str(co.get("company_name")) or company_name,
 		"gstin": _clean_str(doc.get("company_gstin")) or _clean_str(co.get("gstin")) or _clean_str(addr.get("gstin")),
@@ -460,6 +461,108 @@ def _classify_tax_totals(doc) -> tuple[float, float, float, float]:
 		elif "cess" in gst_type or "cess" in acct:
 			cess += amt
 	return flt(cgst, 2), flt(sgst, 2), flt(igst, 2), flt(cess, 2)
+
+
+def _estimate_row_height(row: dict) -> int:
+	desc = row.get("description") or ""
+	extra_lines = max(0, (len(desc) - 1) // 28)
+	return 17 + extra_lines * 10
+
+
+def _paginate_invoice(
+	groups: list[dict],
+	*,
+	gst_rows: int,
+	bank_rows: int,
+	has_long_party: bool,
+) -> list[dict]:
+	"""Split item groups across A4 pages so every page repeats header, footer, and page number."""
+	body_max = 655 if has_long_party else 690
+	grand_total_h = 20
+	summary_h = (
+		102
+		+ (62 + 17 * max(1, gst_rows))
+		+ ((52 + 18 * bank_rows) if bank_rows else 0)
+		+ 82
+	)
+
+	pages: list[dict] = []
+
+	def _new_page() -> dict:
+		p = {
+			"groups": [],
+			"show_grand_total": False,
+			"show_summary": False,
+			"used_px": 0,
+		}
+		pages.append(p)
+		return p
+
+	cur = _new_page()
+
+	for grp in groups:
+		rows = grp["rows"]
+		idx = 0
+		while idx < len(rows):
+			header_h = 42  # group title bar + table thead
+			first_row_h = _estimate_row_height(rows[idx])
+			if cur["used_px"] > 0 and cur["used_px"] + header_h + first_row_h > body_max:
+				cur = _new_page()
+
+			cur["used_px"] += header_h
+			slice_rows: list[dict] = []
+			while idx < len(rows):
+				rh = _estimate_row_height(rows[idx])
+				if slice_rows and cur["used_px"] + rh > body_max:
+					break
+				slice_rows.append(rows[idx])
+				cur["used_px"] += rh
+				idx += 1
+
+			is_grp_end = idx >= len(rows)
+			if is_grp_end:
+				if cur["used_px"] + 19 <= body_max or not slice_rows:
+					cur["used_px"] += 19
+				else:
+					if len(slice_rows) > 1:
+						last_r = slice_rows.pop()
+						idx -= 1
+						is_grp_end = False
+						cur["used_px"] -= _estimate_row_height(last_r)
+
+			cur["groups"].append(
+				{
+					"heading": grp["heading"],
+					"sizes": grp["sizes"],
+					"rows": slice_rows,
+					"show_subtotal": is_grp_end,
+					"size_totals": grp["size_totals"],
+					"total_qty": grp["total_qty"],
+					"net_amount": grp["net_amount"],
+				}
+			)
+			if not is_grp_end:
+				cur = _new_page()
+
+	if cur["used_px"] + grand_total_h + summary_h <= body_max:
+		cur["show_grand_total"] = True
+		cur["show_summary"] = True
+	elif cur["used_px"] + grand_total_h <= body_max:
+		cur["show_grand_total"] = True
+		cur = _new_page()
+		cur["show_summary"] = True
+	else:
+		cur = _new_page()
+		cur["show_grand_total"] = True
+		cur["show_summary"] = True
+
+	total_pages = len(pages)
+	for pno, p in enumerate(pages, start=1):
+		p["page_no"] = pno
+		p["total_pages"] = total_pages
+		p["is_first"] = pno == 1
+		p["is_last"] = pno == total_pages
+	return pages
 
 
 def get_style_statement_invoice_data(doc) -> dict[str, Any]:
@@ -765,6 +868,18 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 	place_of_supply = _clean_str(doc.get("place_of_supply")) or receiver["city_state"]
 	place_of_delivery = consignee["city_state"] or place_of_supply
 
+	has_long_party = (
+		len(receiver.get("address") or "") > 150
+		or len(consignee.get("address") or "") > 150
+		or len(receiver.get("name") or "") > 55
+	)
+	pages = _paginate_invoice(
+		groups,
+		gst_rows=len(gst_summary),
+		bank_rows=len(banks),
+		has_long_party=has_long_party,
+	)
+
 	return {
 		"company": company,
 		"invoice_no": _clean_str(doc.get("name")),
@@ -788,6 +903,7 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 		"sizes": sizes,
 		"same_sizes": len({tuple(g["sizes"]) for g in groups}) <= 1,
 		"groups": groups,
+		"pages": pages,
 		"grand_totals": {
 			"size_totals": dict(grand_size_totals),
 			"total_qty": grand_qty,
