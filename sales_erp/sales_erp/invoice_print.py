@@ -370,26 +370,6 @@ def _get_company_banks(company_name: str) -> list[dict[str, str]]:
 SIZE_ATTRIBUTES = ("Size", "PANT SIZE", "Shirt Size")
 
 
-def _extract_row_serials(row) -> list[str]:
-	serials: list[str] = []
-	raw = _clean_str(row.get("serial_no"))
-	if raw:
-		for part in re.split(r"[\n,]+", raw):
-			s = part.strip()
-			if s:
-				serials.append(s)
-	bundle = _clean_str(row.get("serial_and_batch_bundle"))
-	if not serials and bundle and frappe.db.exists("DocType", "Serial and Batch Entry"):
-		entries = frappe.get_all(
-			"Serial and Batch Entry",
-			filters={"parent": bundle},
-			pluck="serial_no",
-			order_by="idx asc",
-		)
-		serials.extend(_clean_str(x) for x in entries if _clean_str(x))
-	return serials
-
-
 def _get_size_order_map() -> dict[str, int]:
 	rows = frappe.get_all(
 		"Item Attribute Value",
@@ -648,7 +628,6 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 				"hsn_code": hsn,
 				"uom": uom.upper(),
 				"sizes": defaultdict(float),
-				"serial_nos": [],
 				"total_qty": 0.0,
 				"rate": gross_rate,
 				"gross_amount": 0.0,
@@ -660,12 +639,6 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 		entry = grouped_rows[heading][row_key]
 		if size_val:
 			entry["sizes"][size_val] += qty
-		row_serials = _extract_row_serials(row)
-		if row_serials:
-			if size_val:
-				entry["serial_nos"].extend(f"{s} ({size_val})" for s in row_serials)
-			else:
-				entry["serial_nos"].extend(row_serials)
 		entry["total_qty"] += qty
 		entry["gross_amount"] = flt(entry["gross_amount"] + gross_amt, 2)
 		entry["net_amount"] = flt(entry["net_amount"] + net_amt, 2)
