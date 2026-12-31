@@ -75,8 +75,10 @@ def _resolve_logo_data_uri(logo_path: str) -> str:
 		return ""
 	if logo_path.startswith(("data:", "http://", "https://")):
 		return logo_path
-	rel = logo_path.lstrip("/")
-	site_file = frappe.get_site_path(rel)
+	if logo_path.startswith("/files/"):
+		site_file = frappe.get_site_path("public", logo_path.lstrip("/"))
+	else:
+		site_file = frappe.get_site_path(logo_path.lstrip("/"))
 	if not os.path.isfile(site_file):
 		return logo_path
 	ext = site_file.rsplit(".", 1)[-1].lower()
