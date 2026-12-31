@@ -251,6 +251,15 @@ def after_install():
     ensure_erpnext_contact_fields()
     create_custom_fields(
         {
+            "Company": [
+                {
+                    "fieldname": "custom_cin",
+                    "label": "CIN",
+                    "fieldtype": "Data",
+                    "insert_after": "pan",
+                    "description": "Corporate Identification Number (CIN) printed on GST Tax Invoices.",
+                },
+            ],
             "Item": [
                 {
                     "fieldname": "custom_clothing_product_images",

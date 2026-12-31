@@ -19,7 +19,7 @@ def _clean_str(val: Any) -> str:
 
 
 def _extract_cin(company_doc: dict[str, Any]) -> str:
-	cin = _clean_str(company_doc.get("cin"))
+	cin = _clean_str(company_doc.get("custom_cin")) or _clean_str(company_doc.get("cin"))
 	if cin:
 		return cin
 	reg = _clean_str(company_doc.get("registration_details"))
@@ -96,8 +96,9 @@ def _get_company_info(doc) -> dict[str, str]:
 	company_name = _clean_str(doc.get("company"))
 	co_meta = frappe.get_meta("Company")
 	fields = ["company_name", "gstin", "company_logo", "phone_no", "email", "registration_details"]
-	if co_meta.has_field("cin"):
-		fields.append("cin")
+	for f in ("cin", "custom_cin"):
+		if co_meta.has_field(f):
+			fields.append(f)
 	co = frappe.db.get_value("Company", company_name, fields, as_dict=True) or {}
 
 	addr_name = _clean_str(doc.get("company_address"))
