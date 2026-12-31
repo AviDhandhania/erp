@@ -245,6 +245,17 @@ def ensure_style_statement_print_format():
         frappe.modules.import_file.import_file_by_path(pf_file, force=True, ignore_version=True)
 
 
+def ensure_company_logo_visible():
+    """Unhide Company.company_logo via Property Setter so users can upload the company logo directly."""
+    frappe.make_property_setter({
+        "doctype": "Company",
+        "fieldname": "company_logo",
+        "property": "hidden",
+        "value": "0",
+        "property_type": "Check",
+    })
+
+
 def after_install():
     ensure_module_app_mapped()
     ensure_retailer_defaults()
@@ -417,6 +428,7 @@ def after_install():
     migrate_existing_assignments()
     ensure_sales_erp_sidebar()
     ensure_style_statement_print_format()
+    ensure_company_logo_visible()
     frappe.clear_cache()
 
 
@@ -517,5 +529,6 @@ def after_migrate():
     after_install()
     ensure_sales_erp_sidebar()
     ensure_style_statement_print_format()
+    ensure_company_logo_visible()
     ensure_sales_operational_permissions_and_filters()
     grant_admin_privileges_to_business_admin()
