@@ -322,7 +322,12 @@ def _get_all_sizes_for_item_group(item_group: str) -> set[str]:
 
 def _parse_item_wise_tax_fallback(doc) -> dict[str, dict[str, float]]:
 	by_item: dict[str, dict[str, float]] = defaultdict(
-		lambda: {"cgst_rate": 0.0, "cgst_amt": 0.0, "sgst_rate": 0.0, "sgst_amt": 0.0, "igst_rate": 0.0, "igst_amt": 0.0}
+		lambda: {
+			"cgst_rate": 0.0, "cgst_amt": 0.0,
+			"sgst_rate": 0.0, "sgst_amt": 0.0,
+			"igst_rate": 0.0, "igst_amt": 0.0,
+			"cess_rate": 0.0, "cess_amt": 0.0,
+		}
 	)
 	for tax in doc.get("taxes") or []:
 		raw_detail = tax.get("item_wise_tax_detail")
@@ -343,6 +348,8 @@ def _parse_item_wise_tax_fallback(doc) -> dict[str, dict[str, float]]:
 			kind = "sgst"
 		elif "igst" in gst_type or "igst" in acct:
 			kind = "igst"
+		elif "cess" in gst_type or "cess" in acct:
+			kind = "cess"
 		if not kind:
 			continue
 		for item_code, vals in detail.items():
@@ -352,8 +359,8 @@ def _parse_item_wise_tax_fallback(doc) -> dict[str, dict[str, float]]:
 	return by_item
 
 
-def _classify_tax_totals(doc) -> tuple[float, float, float]:
-	cgst = sgst = igst = 0.0
+def _classify_tax_totals(doc) -> tuple[float, float, float, float]:
+	cgst = sgst = igst = cess = 0.0
 	for tax in doc.get("taxes") or []:
 		amt = flt(tax.get("tax_amount"))
 		gst_type = _clean_str(tax.get("gst_tax_type")).lower()
@@ -364,7 +371,9 @@ def _classify_tax_totals(doc) -> tuple[float, float, float]:
 			sgst += amt
 		elif "igst" in gst_type or "igst" in acct:
 			igst += amt
-	return flt(cgst, 2), flt(sgst, 2), flt(igst, 2)
+		elif "cess" in gst_type or "cess" in acct:
+			cess += amt
+	return flt(cgst, 2), flt(sgst, 2), flt(igst, 2), flt(cess, 2)
 
 
 def get_style_statement_invoice_data(doc) -> dict[str, Any]:
@@ -435,7 +444,13 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 	group_order: list[str] = []
 
 	gst_summary_map: dict[float, dict[str, float]] = defaultdict(
-		lambda: {"taxable": 0.0, "cgst_rate": 0.0, "cgst": 0.0, "sgst_rate": 0.0, "sgst": 0.0, "igst_rate": 0.0, "igst": 0.0}
+		lambda: {
+			"taxable": 0.0,
+			"cgst_rate": 0.0, "cgst": 0.0,
+			"sgst_rate": 0.0, "sgst": 0.0,
+			"igst_rate": 0.0, "igst": 0.0,
+			"cess_rate": 0.0, "cess": 0.0,
+		}
 	)
 	hsn_summary_map: dict[tuple[str, float], dict[str, float]] = defaultdict(
 		lambda: {"qty": 0.0, "taxable": 0.0, "cgst": 0.0, "sgst": 0.0, "igst": 0.0}
@@ -484,18 +499,22 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 		cgst_rate = flt(row.get("cgst_rate"))
 		sgst_rate = flt(row.get("sgst_rate"))
 		igst_rate = flt(row.get("igst_rate"))
+		cess_rate = flt(row.get("cess_rate"))
 		cgst_amt = flt(row.get("cgst_amount"))
 		sgst_amt = flt(row.get("sgst_amount"))
 		igst_amt = flt(row.get("igst_amount"))
+		cess_amt = flt(row.get("cess_amount")) + flt(row.get("cess_non_advol_amount"))
 
-		if (cgst_amt + sgst_amt + igst_amt) == 0 and code in fallback_taxes:
+		if (cgst_amt + sgst_amt + igst_amt + cess_amt) == 0 and code in fallback_taxes:
 			fb = fallback_taxes[code]
 			cgst_rate = fb["cgst_rate"]
 			sgst_rate = fb["sgst_rate"]
 			igst_rate = fb["igst_rate"]
+			cess_rate = fb["cess_rate"]
 			cgst_amt = fb["cgst_amt"]
 			sgst_amt = fb["sgst_amt"]
 			igst_amt = fb["igst_amt"]
+			cess_amt = fb["cess_amt"]
 
 		gst_pct = flt(igst_rate if igst_rate > 0 else (cgst_rate + sgst_rate), 2)
 		hsn = _clean_str(row.get("gst_hsn_code")) or _clean_str(it.get("gst_hsn_code")) or _clean_str(tmpl.get("gst_hsn_code"))
@@ -539,9 +558,12 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 			gst_summary_map[gst_pct]["sgst_rate"] = sgst_rate
 		if igst_rate:
 			gst_summary_map[gst_pct]["igst_rate"] = igst_rate
+		if cess_rate:
+			gst_summary_map[gst_pct]["cess_rate"] = cess_rate
 		gst_summary_map[gst_pct]["cgst"] += cgst_amt
 		gst_summary_map[gst_pct]["sgst"] += sgst_amt
 		gst_summary_map[gst_pct]["igst"] += igst_amt
+		gst_summary_map[gst_pct]["cess"] += cess_amt
 
 		hsn_key = (hsn or "-", gst_pct)
 		hsn_summary_map[hsn_key]["qty"] += qty
@@ -607,8 +629,8 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 	total_taxable = flt(doc.get("net_total"), 2)
 	total_gross_amount = flt(total_gross_amount, 2)
 	total_discount = flt(total_gross_amount - total_taxable, 2)
-	total_cgst, total_sgst, total_igst = _classify_tax_totals(doc)
-	total_tax = flt(total_cgst + total_sgst + total_igst, 2)
+	total_cgst, total_sgst, total_igst, total_cess = _classify_tax_totals(doc)
+	total_tax = flt(total_cgst + total_sgst + total_igst + total_cess, 2)
 	round_off = flt(doc.get("rounding_adjustment"), 2)
 	use_rounded = bool(doc.get("rounded_total") and not doc.get("disable_rounded_total"))
 	total_net_amount = flt(doc.get("rounded_total") if use_rounded else doc.get("grand_total"), 2)
@@ -620,7 +642,7 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 	gst_summary = []
 	for rate_pct in sorted(gst_summary_map.keys()):
 		v = gst_summary_map[rate_pct]
-		row_total_tax = flt(v["cgst"] + v["sgst"] + v["igst"], 2)
+		row_total_tax = flt(v["cgst"] + v["sgst"] + v["igst"] + v["cess"], 2)
 		gst_summary.append({
 			"gst_pct": rate_pct,
 			"taxable": flt(v["taxable"], 2),
@@ -630,6 +652,8 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 			"sgst": flt(v["sgst"], 2),
 			"igst_rate": flt(v["igst_rate"], 2),
 			"igst": flt(v["igst"], 2),
+			"cess_rate": flt(v["cess_rate"], 2),
+			"cess": flt(v["cess"], 2),
 			"total_tax": row_total_tax,
 		})
 
@@ -685,6 +709,7 @@ def get_style_statement_invoice_data(doc) -> dict[str, Any]:
 			"cgst": total_cgst,
 			"sgst": total_sgst,
 			"igst": total_igst,
+			"cess": total_cess,
 			"total_tax": total_tax,
 			"round_off": round_off,
 			"net_amount": total_net_amount,
