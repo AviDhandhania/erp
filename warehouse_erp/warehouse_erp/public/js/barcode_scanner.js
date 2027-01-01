@@ -357,12 +357,8 @@ function _open_add_carton_dialog(frm) {
                 .filter((c) => c && c !== "-")
         );
         const nextCartonLabel = `Carton ${existingCartons.size + 1}`;
-        const prItemCodes = [
-            ...new Set([
-                ...Object.keys(sourceMap),
-                ...(frm.doc.items || []).map((r) => r.item_code).filter(Boolean),
-            ]),
-        ];
+        const sourceItemCodes = Object.keys(sourceMap);
+        const prItemCodes = sourceItemCodes.length ? [...new Set(sourceItemCodes)] : [];
 
         const d = new frappe.ui.Dialog({
             title: __("Add Carton"),
