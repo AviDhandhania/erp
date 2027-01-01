@@ -34,10 +34,6 @@ def on_purchase_receipt_validate(doc, method=None):
     auto_gen = cint(settings.generate_on_purchase_receipt)
 
     for row in doc.get("items") or []:
-        if row.get("purchase_order_item"):
-            po_qty = frappe.db.get_value("Purchase Order Item", row.purchase_order_item, "qty")
-            if po_qty is not None:
-                row.custom_ordered_qty = flt(po_qty)
         if not row.item_code:
             continue
         item_doc = frappe.get_doc("Item", row.item_code)
@@ -61,10 +57,6 @@ def on_purchase_receipt_validate(doc, method=None):
 def on_purchase_receipt_submit(doc, method=None):
     """Link supplier, Purchase Receipt, rate, and serials to Barcode Registry."""
     for row in doc.get("items") or []:
-        if row.get("purchase_order_item"):
-            po_qty = frappe.db.get_value("Purchase Order Item", row.purchase_order_item, "qty")
-            if po_qty is not None:
-                row.custom_ordered_qty = flt(po_qty)
         if not row.item_code:
             continue
         barcode = row.get("custom_barcode") or frappe.db.get_value(
@@ -101,10 +93,6 @@ def on_purchase_receipt_submit(doc, method=None):
 def on_purchase_invoice_submit(doc, method=None):
     """Link supplier and Purchase Invoice to Barcode Registry."""
     for row in doc.get("items") or []:
-        if row.get("purchase_order_item"):
-            po_qty = frappe.db.get_value("Purchase Order Item", row.purchase_order_item, "qty")
-            if po_qty is not None:
-                row.custom_ordered_qty = flt(po_qty)
         if not row.item_code:
             continue
         barcode = row.get("custom_barcode") or frappe.db.get_value(
@@ -150,24 +138,6 @@ def get_purchase_receipt_barcodes(purchase_receipt: str) -> list[dict[str, Any]]
             }
         )
     return result
-
-
-@frappe.whitelist(methods=["POST"])
-def get_po_ordered_quantities(po_items: list[str] | str) -> dict[str, float]:
-    """Return Ordered Qty from Purchase Order Item names for Purchase Receipt comparison (no prices)."""
-    if not frappe.has_permission("Purchase Receipt", "read"):
-        frappe.throw(_("Not permitted"), frappe.PermissionError)
-    if isinstance(po_items, str):
-        po_items = frappe.parse_json(po_items) or []
-    names = [str(n).strip() for n in po_items if n]
-    if not names:
-        return {}
-    rows = frappe.get_all(
-        "Purchase Order Item",
-        filters={"name": ["in", names]},
-        fields=["name", "qty"],
-    )
-    return {r["name"]: flt(r["qty"]) for r in rows}
 
 
 @frappe.whitelist()

@@ -735,23 +735,3 @@ def ensure_purchase_receipt_price_privacy():
                     "read": 1,
                 }
             ).insert(ignore_permissions=True)
-
-    # Show Ordered Qty (PO) on Purchase Receipt Item so Warehouse can compare received vs bought qty
-    from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
-
-    create_custom_fields(
-        {
-            "Purchase Receipt Item": [
-                {
-                    "fieldname": "custom_ordered_qty",
-                    "label": "Ordered Qty (PO)",
-                    "fieldtype": "Float",
-                    "insert_after": "received_qty",
-                    "read_only": 1,
-                    "in_list_view": 1,
-                    "columns": 1,
-                }
-            ]
-        },
-        update=True,
-    )

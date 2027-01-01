@@ -194,13 +194,11 @@ function _hide_non_warehouse_purchase_fields(frm) {
 frappe.ui.form.on("Purchase Receipt", {
     refresh(frm) {
         _hide_non_warehouse_purchase_fields(frm);
-        _sync_pr_ordered_quantities(frm);
         frm.__source_items_map = frm.__source_items_map || {};
         (frm.doc.items || []).forEach((row) => {
             if (row.item_code && !frm.__source_items_map[row.item_code]) {
                 frm.__source_items_map[row.item_code] = {
                     item_code: row.item_code,
-                    ordered_qty: flt(row.custom_ordered_qty || row.qty),
                     uom: row.uom || "",
                     warehouse: row.warehouse || "",
                     purchase_order: row.purchase_order || "",
@@ -220,9 +218,6 @@ frappe.ui.form.on("Purchase Receipt", {
                     row.purchase_invoice_item;
                 if (row.item_code && fromSource && !row.__carton_zeroed) {
                     row.__carton_zeroed = true;
-                    if (!row.custom_ordered_qty && flt(row.qty) > 0) {
-                        row.custom_ordered_qty = flt(row.qty);
-                    }
                     if (flt(row.qty) !== 0 || flt(row.received_qty) !== 0) {
                         row.qty = 0;
                         row.received_qty = 0;
@@ -235,9 +230,6 @@ frappe.ui.form.on("Purchase Receipt", {
             }
         }
         _setup_carton_log_button(frm);
-    },
-    items_on_form_rendered(frm) {
-        _sync_pr_ordered_quantities(frm);
     },
 });
 
@@ -266,30 +258,6 @@ frappe.ui.form.on("Purchase Order Item", {
         }
     },
 });
-
-function _sync_pr_ordered_quantities(frm) {
-    const missing = (frm.doc.items || [])
-        .filter((r) => r.purchase_order_item && !r.custom_ordered_qty)
-        .map((r) => r.purchase_order_item);
-    if (!missing.length) return;
-    frappe.call({
-        method: "warehouse_erp.barcode_purchasing.get_po_ordered_quantities",
-        args: { po_items: missing },
-        callback(r) {
-            const qty_map = r.message || {};
-            let changed = false;
-            (frm.doc.items || []).forEach((row) => {
-                if (row.purchase_order_item && qty_map[row.purchase_order_item] !== undefined) {
-                    row.custom_ordered_qty = qty_map[row.purchase_order_item];
-                    changed = true;
-                }
-            });
-            if (changed) {
-                frm.refresh_field("items");
-            }
-        },
-    });
-}
 
 function _setup_carton_log_button(frm) {
     const grid = frm.fields_dict.custom_carton_log && frm.fields_dict.custom_carton_log.grid;
@@ -442,20 +410,21 @@ function _open_add_carton_dialog(frm) {
                 },
             ],
             primary_action_label: __("Add Carton & Save"),
-            primary_action(values) {
+            async primary_action(values) {
                 const cartonRows = (values.items || []).filter((r) => r.item_code && cint(r.qty) > 0);
                 if (!cartonRows.length) {
                     frappe.msgprint(__("Please add at least one item with quantity > 0."));
                     return;
                 }
+                d.hide();
+
                 // Remove empty placeholder rows (e.g. blank row 1 on a new Purchase Receipt)
                 frm.doc.items = (frm.doc.items || []).filter((r) => Boolean(r.item_code));
                 frm.doc.items.forEach((r, idx) => {
                     r.idx = idx + 1;
                 });
 
-                const triggerPromises = [];
-                cartonRows.forEach((cr) => {
+                for (const cr of cartonRows) {
                     const addQty = cint(cr.qty);
                     const existing = (frm.doc.items || []).find((r) => r.item_code === cr.item_code);
                     if (existing) {
@@ -466,27 +435,20 @@ function _open_add_carton_dialog(frm) {
                         const src = sourceMap[cr.item_code] || {};
                         const targetWh = src.warehouse || frm.doc.set_warehouse || "";
                         const row = frm.add_child("items", {
-                            item_code: cr.item_code,
-                            qty: addQty,
-                            received_qty: addQty,
-                            warehouse: targetWh,
-                            uom: src.uom || "",
-                            custom_ordered_qty: src.ordered_qty || 0,
                             purchase_order: src.purchase_order || "",
                             purchase_order_item: src.purchase_order_item || "",
                             purchase_invoice: src.purchase_invoice || "",
                             purchase_invoice_item: src.purchase_invoice_item || "",
                         });
-                        const p = Promise.resolve(
-                            frm.script_manager.trigger("item_code", row.doctype, row.name)
-                        ).then(() => {
-                            row.qty = addQty;
-                            row.received_qty = addQty;
-                            if (targetWh && !row.warehouse) {
-                                row.warehouse = targetWh;
-                            }
-                        });
-                        triggerPromises.push(p);
+                        await frappe.model.set_value(row.doctype, row.name, "item_code", cr.item_code);
+                        row.qty = addQty;
+                        row.received_qty = addQty;
+                        if (src.uom && !row.uom) {
+                            row.uom = src.uom;
+                        }
+                        if (targetWh && !row.warehouse) {
+                            row.warehouse = targetWh;
+                        }
                     }
                     if (frm.fields_dict.custom_carton_log) {
                         frm.add_child("custom_carton_log", {
@@ -497,19 +459,16 @@ function _open_add_carton_dialog(frm) {
                             added_on: frappe.datetime.now_datetime(),
                         });
                     }
-                });
-                d.hide();
-                Promise.all(triggerPromises).then(() => {
-                    frm.refresh_field("items");
-                    if (frm.fields_dict.custom_carton_log) {
-                        frm.refresh_field("custom_carton_log");
-                    }
-                    frm.save().then(() => {
-                        frappe.show_alert({
-                            message: __("Carton added{0}.", [values.carton_no ? ` (${values.carton_no})` : ""]),
-                            indicator: "green",
-                        });
-                    });
+                }
+
+                frm.refresh_field("items");
+                if (frm.fields_dict.custom_carton_log) {
+                    frm.refresh_field("custom_carton_log");
+                }
+                await frm.save();
+                frappe.show_alert({
+                    message: __("Carton added{0}.", [values.carton_no ? ` (${values.carton_no})` : ""]),
+                    indicator: "green",
                 });
             },
         });
