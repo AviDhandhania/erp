@@ -405,7 +405,7 @@ function _open_add_carton_dialog(frm) {
                     fieldtype: "Data",
                     label: __("Carton Reference"),
                     default: nextCartonLabel,
-                    read_only: 1,
+                    reqd: 1,
                 },
                 {
                     fieldname: "items",
@@ -448,6 +448,13 @@ function _open_add_carton_dialog(frm) {
                     frappe.msgprint(__("Please add at least one item with quantity > 0."));
                     return;
                 }
+                // Remove empty placeholder rows (e.g. blank row 1 on a new Purchase Receipt)
+                frm.doc.items = (frm.doc.items || []).filter((r) => Boolean(r.item_code));
+                frm.doc.items.forEach((r, idx) => {
+                    r.idx = idx + 1;
+                });
+
+                const triggerPromises = [];
                 cartonRows.forEach((cr) => {
                     const addQty = cint(cr.qty);
                     const existing = (frm.doc.items || []).find((r) => r.item_code === cr.item_code);
@@ -457,11 +464,12 @@ function _open_add_carton_dialog(frm) {
                         existing.received_qty = newQty;
                     } else {
                         const src = sourceMap[cr.item_code] || {};
+                        const targetWh = src.warehouse || frm.doc.set_warehouse || "";
                         const row = frm.add_child("items", {
                             item_code: cr.item_code,
                             qty: addQty,
                             received_qty: addQty,
-                            warehouse: src.warehouse || frm.doc.set_warehouse || "",
+                            warehouse: targetWh,
                             uom: src.uom || "",
                             custom_ordered_qty: src.ordered_qty || 0,
                             purchase_order: src.purchase_order || "",
@@ -469,7 +477,16 @@ function _open_add_carton_dialog(frm) {
                             purchase_invoice: src.purchase_invoice || "",
                             purchase_invoice_item: src.purchase_invoice_item || "",
                         });
-                        frm.script_manager.trigger("item_code", row.doctype, row.name);
+                        const p = Promise.resolve(
+                            frm.script_manager.trigger("item_code", row.doctype, row.name)
+                        ).then(() => {
+                            row.qty = addQty;
+                            row.received_qty = addQty;
+                            if (targetWh && !row.warehouse) {
+                                row.warehouse = targetWh;
+                            }
+                        });
+                        triggerPromises.push(p);
                     }
                     if (frm.fields_dict.custom_carton_log) {
                         frm.add_child("custom_carton_log", {
@@ -481,15 +498,17 @@ function _open_add_carton_dialog(frm) {
                         });
                     }
                 });
-                frm.refresh_field("items");
-                if (frm.fields_dict.custom_carton_log) {
-                    frm.refresh_field("custom_carton_log");
-                }
                 d.hide();
-                frm.save().then(() => {
-                    frappe.show_alert({
-                        message: __("Carton added{0}.", [values.carton_no ? ` (${values.carton_no})` : ""]),
-                        indicator: "green",
+                Promise.all(triggerPromises).then(() => {
+                    frm.refresh_field("items");
+                    if (frm.fields_dict.custom_carton_log) {
+                        frm.refresh_field("custom_carton_log");
+                    }
+                    frm.save().then(() => {
+                        frappe.show_alert({
+                            message: __("Carton added{0}.", [values.carton_no ? ` (${values.carton_no})` : ""]),
+                            indicator: "green",
+                        });
                     });
                 });
             },
