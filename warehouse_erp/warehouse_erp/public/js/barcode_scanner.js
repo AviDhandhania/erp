@@ -196,7 +196,12 @@ frappe.ui.form.on("Purchase Receipt", {
         _hide_non_warehouse_purchase_fields(frm);
         frm.__source_items_map = frm.__source_items_map || {};
         (frm.doc.items || []).forEach((row) => {
-            if (row.item_code && !frm.__source_items_map[row.item_code]) {
+            const fromSource =
+                row.purchase_order ||
+                row.purchase_order_item ||
+                row.purchase_invoice ||
+                row.purchase_invoice_item;
+            if (row.item_code && fromSource && !frm.__source_items_map[row.item_code]) {
                 frm.__source_items_map[row.item_code] = {
                     item_code: row.item_code,
                     uom: row.uom || "",
